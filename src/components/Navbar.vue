@@ -1,12 +1,29 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router';
-import { apiState } from '../services/api';
+import { RouterLink, useRouter } from 'vue-router';
+import {
+  currentRole,
+  currentUser,
+  isAuthenticated,
+  signOut,
+  switchActiveRole,
+} from '../services/auth';
+
+const router = useRouter();
+
+function handleSignOut(): void {
+  signOut();
+  void router.push('/');
+}
+
+function handleToggleRole(): void {
+  switchActiveRole(currentRole.value === 'admin' ? 'student' : 'admin');
+}
 </script>
 
 <template>
   <header class="navbar-shell">
     <div class="navbar-inner container">
-      <RouterLink to="/" class="brand">
+      <RouterLink :to="isAuthenticated ? '/pulse' : '/'" class="brand">
         <span class="brand-mark" aria-hidden="true">UP</span>
         <span class="brand-text">
           <strong>UniPulse</strong>
@@ -14,27 +31,45 @@ import { apiState } from '../services/api';
         </span>
       </RouterLink>
 
-      <nav class="nav-links" aria-label="Main navigation">
-        <RouterLink to="/" class="nav-link" active-class="is-active" exact-active-class="is-active">
-          Live Board
-        </RouterLink>
-        <RouterLink to="/report" class="nav-link" active-class="is-active">
-          Report Issue
-        </RouterLink>
-        <RouterLink to="/system" class="nav-link" active-class="is-active">
-          System &amp; Cloud
-        </RouterLink>
-      </nav>
+      <template v-if="isAuthenticated">
+        <nav class="nav-links" aria-label="Workspace navigation">
+          <RouterLink to="/pulse" class="nav-link" active-class="is-active">
+            Live Pulse
+          </RouterLink>
+          <RouterLink to="/transit" class="nav-link" active-class="is-active">
+            Park &amp; Transit
+          </RouterLink>
+          <RouterLink to="/report" class="nav-link" active-class="is-active">
+            Report Fault
+          </RouterLink>
+        </nav>
 
-      <RouterLink
-        to="/system"
-        class="mode-pill"
-        :class="apiState.mode === 'live' ? 'mode-live' : 'mode-demo'"
-        :title="apiState.mode === 'live' ? 'Connected to AWS API' : 'Running with local Unilorin mock fallback'"
-      >
-        <span class="mode-dot" aria-hidden="true"></span>
-        {{ apiState.mode === 'live' ? 'Live AWS' : 'Demo Mode' }}
-      </RouterLink>
+        <div class="nav-account">
+          <button
+            type="button"
+            class="role-pill"
+            :class="currentRole === 'admin' ? 'role-admin' : 'role-student'"
+            title="Click to switch between Student and Facility Admin role"
+            @click="handleToggleRole"
+          >
+            <span class="role-dot" aria-hidden="true"></span>
+            <span class="role-name">{{ currentRole === 'admin' ? 'Facility Admin' : 'Student' }}</span>
+            <span v-if="currentUser?.name" class="user-first">
+              · {{ currentUser.name.split(' ')[0] }}
+            </span>
+          </button>
+          <button type="button" class="btn-signout" @click="handleSignOut">
+            Sign Out
+          </button>
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="public-nav-actions">
+          <RouterLink to="/auth" class="btn btn-secondary btn-sm">Sign In</RouterLink>
+          <RouterLink to="/auth?mode=signup" class="btn btn-primary btn-sm">Create Account</RouterLink>
+        </div>
+      </template>
     </div>
   </header>
 </template>
@@ -43,11 +78,11 @@ import { apiState } from '../services/api';
 .navbar-shell {
   position: sticky;
   top: 0;
-  z-index: 20;
-  background-color: #0f172a;
-  color: #f8fafc;
-  border-bottom: 1px solid #1e293b;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+  z-index: 30;
+  background-color: #ffffff;
+  color: #0f172a;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
 }
 
 .navbar-inner {
@@ -56,14 +91,14 @@ import { apiState } from '../services/api';
   align-items: center;
   justify-content: space-between;
   gap: 0.9rem;
-  padding-top: 0.85rem;
-  padding-bottom: 0.85rem;
+  padding-top: 0.78rem;
+  padding-bottom: 0.78rem;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.7rem;
   text-decoration: none;
   color: inherit;
 }
@@ -72,13 +107,13 @@ import { apiState } from '../services/api';
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 0.65rem;
-  background: linear-gradient(135deg, #10b981, #0284c7);
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6rem;
+  background-color: #059669;
   color: #ffffff;
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   letter-spacing: 0.04em;
 }
 
@@ -89,70 +124,116 @@ import { apiState } from '../services/api';
 }
 
 .brand-text strong {
-  font-size: 1.125rem;
-  letter-spacing: -0.01em;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.015em;
 }
 
 .brand-text small {
-  font-size: 0.75rem;
-  color: #94a3b8;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
   flex-wrap: wrap;
 }
 
 .nav-link {
   text-decoration: none;
-  color: #cbd5e1;
+  color: #475569;
   font-weight: 600;
-  font-size: 0.9375rem;
-  padding: 0.5rem 0.9rem;
+  font-size: 0.925rem;
+  padding: 0.48rem 0.9rem;
   border-radius: 0.55rem;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .nav-link:hover {
-  background-color: #1e293b;
-  color: #ffffff;
+  background-color: #f1f5f9;
+  color: #0f172a;
 }
 
 .nav-link.is-active {
-  background-color: #1d4ed8;
-  color: #ffffff;
+  background-color: #ecfdf5;
+  color: #059669;
+  font-weight: 700;
 }
 
-.mode-pill {
+.nav-account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.role-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  text-decoration: none;
+  gap: 0.4rem;
+  padding: 0.36rem 0.78rem;
+  border-radius: 999px;
   font-size: 0.8125rem;
   font-weight: 700;
-  padding: 0.4rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  transition: transform 0.12s ease, border-color 0.15s ease;
 }
 
-.mode-dot {
-  width: 0.5rem;
-  height: 0.5rem;
+.role-pill:hover {
+  border-color: #94a3b8;
+}
+
+.role-dot {
+  width: 0.45rem;
+  height: 0.45rem;
   border-radius: 999px;
   background-color: currentColor;
 }
 
-.mode-demo {
-  background-color: rgba(245, 158, 11, 0.16);
-  color: #fcd34d;
-  border-color: rgba(251, 191, 36, 0.35);
+.role-student {
+  background-color: #ecfdf5;
+  color: #059669;
+  border-color: #a7f3d0;
 }
 
-.mode-live {
-  background-color: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-  border-color: rgba(52, 211, 153, 0.4);
+.role-admin {
+  background-color: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.user-first {
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+.btn-signout {
+  background-color: #ffffff;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.55rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.btn-signout:hover {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.public-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
 }
 </style>

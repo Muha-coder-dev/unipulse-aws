@@ -1,13 +1,28 @@
 import { reactive } from 'vue';
-import { createInitialMockData } from '../data/mockUnilorinData';
+import {
+  createInitialFaults,
+  createInitialTransitStops,
+  createInitialVenues,
+} from '../data/mockUnilorinData';
 import type {
-  ApiState,
-  CampusItem,
-  CreateReportPayload,
-  UpdateReportStatusPayload,
+  CreateBookingPayload,
+  CreateFaultPayload,
+  FaultItem,
+  PresignUploadRequest,
+  PresignUploadResponse,
+  TransitCheckInPayload,
+  TransitCrowdLevel,
+  TransitStop,
+  UpdateFaultStatusPayload,
+  UpdateVenueStatusPayload,
+  VenueItem,
 } from '../types/unipulse';
+import { getAuthToken } from './auth';
 
-const DEMO_STORAGE_KEY = 'unipulse_unilorin_demo_items_v1';
+const VENUES_STORAGE_KEY = 'unipulse_venues_v2';
+const FAULTS_STORAGE_KEY = 'unipulse_faults_v2';
+const TRANSIT_STORAGE_KEY = 'unipulse_transit_v2';
+const DEPARTURE_ALERTS_KEY = 'unipulse_departure_alerts_v2';
 const REQUEST_TIMEOUT_MS = 6000;
 
 function normalizeBaseUrl(rawUrl: string | undefined): string {
@@ -17,243 +32,452 @@ function normalizeBaseUrl(rawUrl: string | undefined): string {
 const configuredApiBaseUrl = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL);
 const configuredAwsRegion = (import.meta.env.VITE_AWS_REGION ?? 'eu-west-1').trim() || 'eu-west-1';
 
-export const apiState = reactive<ApiState>({
-  mode: configuredApiBaseUrl ? 'live' : 'demo',
+export const apiConfig = reactive({
   apiBaseUrl: configuredApiBaseUrl,
   awsRegion: configuredAwsRegion,
-  lastError: null,
-  lastCheckedAt: null,
+  cognitoUserPoolId: (import.meta.env.VITE_COGNITO_USER_POOL_ID ?? '').trim(),
+  cognitoClientId: (import.meta.env.VITE_COGNITO_CLIENT_ID ?? '').trim(),
+  isLiveBackendConfigured: Boolean(configuredApiBaseUrl),
+  lastSyncSource: configuredApiBaseUrl ? ('aws' as 'aws' | 'local') : ('local' as 'aws' | 'local'),
 });
 
-function loadDemoItems(): CampusItem[] {
+function loadFromStorage<T>(key: string, fallbackFactory: () => T): T {
   try {
-    const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed as CampusItem[];
-      }
+      return JSON.parse(raw) as T;
     }
   } catch {
-    // Ignore storage read errors and re-seed from initial data
+    // Ignore parse errors and fall back to seed factory
   }
-  const seeded = createInitialMockData();
-  saveDemoItems(seeded);
+  const seeded = fallbackFactory();
+  saveToStorage(key, seeded);
   return seeded;
 }
 
-function saveDemoItems(items: CampusItem[]): void {
+function saveToStorage<T>(key: string, value: T): void {
   try {
-    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage quota errors in restricted environments
+    // Ignore storage quota errors
   }
 }
 
-async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
+async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  if (!apiConfig.apiBaseUrl) {
+    throw new Error('API base URL is not configured.');
+  }
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const token = getAuthToken();
 
   try {
-    return await fetch(url, {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...((init?.headers as Record<string, string>) ?? {}),
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${apiConfig.apiBaseUrl}${path}`, {
       ...init,
       signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init?.headers ?? {}),
-      },
+      headers,
     });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} on ${path}`);
+    }
+    apiConfig.lastSyncSource = 'aws';
+    return response;
+  } catch (error) {
+    apiConfig.lastSyncSource = 'local';
+    throw error;
   } finally {
     window.clearTimeout(timer);
   }
 }
 
-function extractItemsArray(payload: unknown): CampusItem[] {
+function extractCollection<T>(payload: unknown, keys: string[]): T[] {
   if (Array.isArray(payload)) {
-    return payload as CampusItem[];
+    return payload as T[];
   }
   if (payload && typeof payload === 'object') {
     const record = payload as Record<string, unknown>;
-    if (Array.isArray(record.items)) {
-      return record.items as CampusItem[];
-    }
-    if (Array.isArray(record.venues)) {
-      return record.venues as CampusItem[];
-    }
-    if (Array.isArray(record.data)) {
-      return record.data as CampusItem[];
+    for (const key of keys) {
+      if (Array.isArray(record[key])) {
+        return record[key] as T[];
+      }
     }
   }
-  throw new Error('Unexpected response format from /venues endpoint.');
+  throw new Error('Unexpected API response structure.');
 }
 
-function markDemoFallback(reason: string): void {
-  apiState.mode = 'demo';
-  apiState.lastError = reason;
-  apiState.lastCheckedAt = new Date().toISOString();
-}
+// --- Venues & Bookings (/venues, /bookings) ---
 
-function markLiveSuccess(): void {
-  apiState.mode = 'live';
-  apiState.lastError = null;
-  apiState.lastCheckedAt = new Date().toISOString();
-}
-
-export async function fetchCampusItems(): Promise<CampusItem[]> {
-  if (!apiState.apiBaseUrl) {
-    markDemoFallback('VITE_API_BASE_URL is not configured; using local Unilorin demo dataset.');
-    return loadDemoItems();
-  }
-
-  try {
-    const response = await fetchWithTimeout(`${apiState.apiBaseUrl}/venues`);
-    if (!response.ok) {
-      throw new Error(`GET /venues returned HTTP ${response.status}`);
+export async function fetchVenues(): Promise<VenueItem[]> {
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const response = await apiFetch('/venues');
+      const data = await response.json();
+      const venues = extractCollection<VenueItem>(data, ['items', 'venues', 'data']).map((v) => ({
+        ...v,
+        kind: 'venue' as const,
+      }));
+      saveToStorage(VENUES_STORAGE_KEY, venues);
+      return venues;
+    } catch {
+      // Fall back smoothly to local state
     }
-    const data = await response.json();
-    const items = extractItemsArray(data);
-    markLiveSuccess();
-    return items;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Network error reaching AWS API';
-    markDemoFallback(`Falling back to Demo Mode (${message}).`);
-    return loadDemoItems();
   }
+
+  return loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
 }
 
-export async function createCampusReport(payload: CreateReportPayload): Promise<CampusItem> {
-  const newItem: CampusItem = {
-    id: `unipulse-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    locationName: payload.locationName.trim(),
-    zone: payload.zone?.trim() || 'Main Campus',
-    category: payload.category,
-    status: payload.status,
-    note: payload.note.trim(),
-    reportedBy: payload.reportedBy?.trim() || 'Campus Reporter',
-    photoUrl: payload.photoUrl?.trim() || undefined,
-    updatedAt: new Date().toISOString(),
+export async function createVenueBooking(payload: CreateBookingPayload): Promise<VenueItem> {
+  const now = new Date().toISOString();
+  const bookingInfo = {
+    bookedBy: payload.bookedBy.trim(),
+    courseOrPurpose: payload.courseOrPurpose.trim(),
+    timeSlot: payload.timeSlot,
+    bookedAt: now,
   };
 
-  if (apiState.apiBaseUrl) {
+  if (apiConfig.apiBaseUrl) {
     try {
-      const response = await fetchWithTimeout(`${apiState.apiBaseUrl}/reports`, {
+      const response = await apiFetch('/bookings', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      if (!response.ok) {
-        throw new Error(`POST /reports returned HTTP ${response.status}`);
+      const updated = (await response.json()) as VenueItem;
+      if (updated?.id) {
+        const current = loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
+        const next = current.map((v) => (v.id === updated.id ? { ...updated, kind: 'venue' as const } : v));
+        saveToStorage(VENUES_STORAGE_KEY, next);
+        return { ...updated, kind: 'venue' };
       }
-      const created = (await response.json()) as CampusItem;
-      markLiveSuccess();
-      return created?.id ? created : newItem;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Network error reaching AWS API';
-      markDemoFallback(`Saved locally in Demo Mode (${message}).`);
+    } catch {
+      // Fall back to local booking persistence
     }
-  } else {
-    markDemoFallback('VITE_API_BASE_URL is not configured; saved locally in Demo Mode.');
   }
 
-  const current = loadDemoItems();
-  const existingIndex = current.findIndex(
-    (item) => item.locationName.toLowerCase() === newItem.locationName.toLowerCase(),
-  );
-
-  if (existingIndex >= 0) {
-    const updatedItem: CampusItem = {
-      ...current[existingIndex],
-      ...newItem,
-      id: current[existingIndex].id,
-    };
-    const next = [updatedItem, ...current.filter((_, idx) => idx !== existingIndex)];
-    saveDemoItems(next);
-    return updatedItem;
-  }
-
-  const next = [newItem, ...current];
-  saveDemoItems(next);
-  return newItem;
-}
-
-export async function updateReportStatus(
-  id: string,
-  payload: UpdateReportStatusPayload,
-): Promise<CampusItem> {
-  const updatedAt = new Date().toISOString();
-
-  if (apiState.apiBaseUrl) {
-    try {
-      const response = await fetchWithTimeout(
-        `${apiState.apiBaseUrl}/reports/${encodeURIComponent(id)}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        },
-      );
-      if (!response.ok) {
-        throw new Error(`PATCH /reports/${id} returned HTTP ${response.status}`);
-      }
-      const updated = (await response.json()) as CampusItem;
-      markLiveSuccess();
-      return updated;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Network error reaching AWS API';
-      markDemoFallback(`Updated locally in Demo Mode (${message}).`);
-    }
-  } else {
-    markDemoFallback('VITE_API_BASE_URL is not configured; updated locally in Demo Mode.');
-  }
-
-  const current = loadDemoItems();
-  const target = current.find((item) => item.id === id);
+  const venues = loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
+  const target = venues.find((v) => v.id === payload.venueId);
   if (!target) {
-    throw new Error(`Campus item ${id} not found.`);
+    throw new Error('Selected venue could not be found.');
   }
 
-  const updatedItem: CampusItem = {
+  const updatedVenue: VenueItem = {
     ...target,
-    status: payload.status,
-    note: payload.note !== undefined ? payload.note : target.note,
-    updatedAt,
+    status: 'Booked',
+    note: `Booked for ${bookingInfo.courseOrPurpose} (${bookingInfo.timeSlot}).`,
+    activeBooking: bookingInfo,
+    updatedAt: now,
   };
 
-  const next = current.map((item) => (item.id === id ? updatedItem : item));
-  saveDemoItems(next);
-  return updatedItem;
+  saveToStorage(
+    VENUES_STORAGE_KEY,
+    venues.map((v) => (v.id === target.id ? updatedVenue : v)),
+  );
+  return updatedVenue;
 }
 
-export async function checkApiHealth(): Promise<{ ok: boolean; message: string }> {
-  if (!apiState.apiBaseUrl) {
-    markDemoFallback('VITE_API_BASE_URL is empty. Running on local Unilorin demo dataset.');
-    return {
-      ok: true,
-      message: 'Demo Mode active — no external API URL configured.',
-    };
-  }
+export async function updateVenueStatus(
+  venueId: string,
+  payload: UpdateVenueStatusPayload,
+): Promise<VenueItem> {
+  const now = new Date().toISOString();
 
-  try {
-    const response = await fetchWithTimeout(`${apiState.apiBaseUrl}/venues`);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const response = await apiFetch(`/venues/${encodeURIComponent(venueId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      const updated = (await response.json()) as VenueItem;
+      if (updated?.id) {
+        return { ...updated, kind: 'venue' };
+      }
+    } catch {
+      // Fall back to local state update
     }
-    markLiveSuccess();
-    return {
-      ok: true,
-      message: `Live AWS API reachable at ${apiState.apiBaseUrl}/venues.`,
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Connection failed';
-    markDemoFallback(`Health check failed: ${message}`);
-    return {
-      ok: false,
-      message: `Unable to reach ${apiState.apiBaseUrl}/venues (${message}). Using Demo Mode fallback.`,
-    };
   }
+
+  const venues = loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
+  const target = venues.find((v) => v.id === venueId);
+  if (!target) {
+    throw new Error('Venue not found.');
+  }
+
+  const updatedVenue: VenueItem = {
+    ...target,
+    status: payload.status,
+    note:
+      payload.note ??
+      (payload.status === 'Available'
+        ? 'Released and available for lectures or study sessions.'
+        : target.note),
+    activeBooking: payload.status === 'Available' ? undefined : target.activeBooking,
+    updatedAt: now,
+  };
+
+  saveToStorage(
+    VENUES_STORAGE_KEY,
+    venues.map((v) => (v.id === venueId ? updatedVenue : v)),
+  );
+  return updatedVenue;
 }
 
-export function resetDemoData(): CampusItem[] {
-  const fresh = createInitialMockData();
-  saveDemoItems(fresh);
-  apiState.lastCheckedAt = new Date().toISOString();
-  return fresh;
+// --- Faults & Resolution (/faults) ---
+
+export async function fetchFaults(): Promise<FaultItem[]> {
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const response = await apiFetch('/faults');
+      const data = await response.json();
+      const faults = extractCollection<FaultItem>(data, ['items', 'faults', 'data']).map((f) => ({
+        ...f,
+        kind: 'fault' as const,
+      }));
+      saveToStorage(FAULTS_STORAGE_KEY, faults);
+      return faults;
+    } catch {
+      // Fall back smoothly to local state
+    }
+  }
+
+  return loadFromStorage<FaultItem[]>(FAULTS_STORAGE_KEY, createInitialFaults);
+}
+
+export async function createFaultReport(payload: CreateFaultPayload): Promise<FaultItem> {
+  const newFault: FaultItem = {
+    id: `fault-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    kind: 'fault',
+    locationName: payload.locationName.trim(),
+    zone: payload.zone?.trim() || 'Main Campus',
+    category: payload.category,
+    status: 'Fault Reported',
+    priority: payload.priority,
+    note: payload.note.trim(),
+    reportedBy: payload.reportedBy?.trim() || 'Student / Class Rep',
+    photoUrl: payload.photoUrl?.trim() || undefined,
+    whatsappAlertEnabled: Boolean(payload.whatsappAlertEnabled && payload.whatsappPhone?.trim()),
+    whatsappPhone: payload.whatsappPhone?.trim() || undefined,
+    snsAlertClosed: false,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const response = await apiFetch('/faults', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const created = (await response.json()) as FaultItem;
+      if (created?.id) {
+        const normalized: FaultItem = { ...created, kind: 'fault' };
+        const existing = loadFromStorage<FaultItem[]>(FAULTS_STORAGE_KEY, createInitialFaults);
+        saveToStorage(FAULTS_STORAGE_KEY, [normalized, ...existing]);
+        return normalized;
+      }
+    } catch {
+      // Fall back to local persistence
+    }
+  }
+
+  const current = loadFromStorage<FaultItem[]>(FAULTS_STORAGE_KEY, createInitialFaults);
+  saveToStorage(FAULTS_STORAGE_KEY, [newFault, ...current]);
+  return newFault;
+}
+
+export async function updateFaultStatus(
+  faultId: string,
+  payload: UpdateFaultStatusPayload,
+): Promise<FaultItem> {
+  const now = new Date().toISOString();
+
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const response = await apiFetch(`/faults/${encodeURIComponent(faultId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      const updated = (await response.json()) as FaultItem;
+      if (updated?.id) {
+        const normalized: FaultItem = { ...updated, kind: 'fault' };
+        const current = loadFromStorage<FaultItem[]>(FAULTS_STORAGE_KEY, createInitialFaults);
+        saveToStorage(
+          FAULTS_STORAGE_KEY,
+          current.map((f) => (f.id === faultId ? normalized : f)),
+        );
+        return normalized;
+      }
+    } catch {
+      // Fall back to local state update
+    }
+  }
+
+  const faults = loadFromStorage<FaultItem[]>(FAULTS_STORAGE_KEY, createInitialFaults);
+  const target = faults.find((f) => f.id === faultId);
+  if (!target) {
+    throw new Error('Fault record not found.');
+  }
+
+  const updatedFault: FaultItem = {
+    ...target,
+    status: payload.status,
+    note: payload.note ?? target.note,
+    snsAlertClosed: payload.status === 'Resolved' ? true : target.snsAlertClosed,
+    updatedAt: now,
+  };
+
+  saveToStorage(
+    FAULTS_STORAGE_KEY,
+    faults.map((f) => (f.id === faultId ? updatedFault : f)),
+  );
+  return updatedFault;
+}
+
+// --- S3 Presigned Upload (/uploads/presign) ---
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read image preview.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to read selected file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadFaultPhoto(file: File): Promise<{
+  fileUrl: string;
+  storageMode: 's3' | 'local';
+}> {
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const presignBody: PresignUploadRequest = {
+        fileName: file.name,
+        contentType: file.type || 'image/jpeg',
+      };
+      const presignResponse = await apiFetch('/uploads/presign', {
+        method: 'POST',
+        body: JSON.stringify(presignBody),
+      });
+      const presign = (await presignResponse.json()) as PresignUploadResponse;
+
+      if (presign?.uploadUrl && presign?.fileUrl) {
+        const putResponse = await fetch(presign.uploadUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': file.type || 'image/jpeg',
+          },
+          body: file,
+        });
+        if (!putResponse.ok) {
+          throw new Error(`S3 upload returned HTTP ${putResponse.status}`);
+        }
+        return { fileUrl: presign.fileUrl, storageMode: 's3' };
+      }
+    } catch {
+      // Fall back to local Data URL preview
+    }
+  }
+
+  const dataUrl = await readFileAsDataUrl(file);
+  return { fileUrl: dataUrl, storageMode: 'local' };
+}
+
+// --- Park & Transit Crowd Intelligence ---
+
+const CROWD_WAIT_MAP: Record<TransitCrowdLevel, number> = {
+  'Free / Walk-On': 3,
+  'Moderate Queue': 13,
+  'Heavy Rush': 26,
+};
+
+export async function fetchTransitStops(): Promise<TransitStop[]> {
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const response = await apiFetch('/transit');
+      const data = await response.json();
+      const stops = extractCollection<TransitStop>(data, ['items', 'stops', 'data']);
+      saveToStorage(TRANSIT_STORAGE_KEY, stops);
+      return stops;
+    } catch {
+      // Fall back smoothly to local state
+    }
+  }
+
+  return loadFromStorage<TransitStop[]>(TRANSIT_STORAGE_KEY, createInitialTransitStops);
+}
+
+export async function submitTransitCheckIn(payload: TransitCheckInPayload): Promise<TransitStop> {
+  const now = new Date().toISOString();
+
+  if (apiConfig.apiBaseUrl) {
+    try {
+      const response = await apiFetch('/transit/check-in', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const updated = (await response.json()) as TransitStop;
+      if (updated?.id) {
+        const stops = loadFromStorage<TransitStop[]>(TRANSIT_STORAGE_KEY, createInitialTransitStops);
+        saveToStorage(
+          TRANSIT_STORAGE_KEY,
+          stops.map((s) => (s.id === updated.id ? updated : s)),
+        );
+        return updated;
+      }
+    } catch {
+      // Fall back to local transit check-in
+    }
+  }
+
+  const stops = loadFromStorage<TransitStop[]>(TRANSIT_STORAGE_KEY, createInitialTransitStops);
+  const target = stops.find((s) => s.id === payload.stopId);
+  if (!target) {
+    throw new Error('Transit stop not found.');
+  }
+
+  const updatedStop: TransitStop = {
+    ...target,
+    crowdLevel: payload.crowdLevel,
+    estimatedWaitMins: CROWD_WAIT_MAP[payload.crowdLevel],
+    checkInCount: target.checkInCount + 1,
+    lastUpdatedAt: now,
+    note:
+      payload.crowdLevel === 'Free / Walk-On'
+        ? 'Verified walk-on boarding from live student check-in.'
+        : payload.crowdLevel === 'Moderate Queue'
+          ? 'Moderate student queue reported; shuttles moving steadily.'
+          : 'Heavy rush reported — allow extra buffer or use alternate gate.',
+  };
+
+  saveToStorage(
+    TRANSIT_STORAGE_KEY,
+    stops.map((s) => (s.id === payload.stopId ? updatedStop : s)),
+  );
+  return updatedStop;
+}
+
+export function loadDepartureAlertsPreference(): boolean {
+  return loadFromStorage<boolean>(DEPARTURE_ALERTS_KEY, () => false);
+}
+
+export function saveDepartureAlertsPreference(enabled: boolean): void {
+  saveToStorage(DEPARTURE_ALERTS_KEY, enabled);
+}
+
+export function resetAllDemoState(): void {
+  saveToStorage(VENUES_STORAGE_KEY, createInitialVenues());
+  saveToStorage(FAULTS_STORAGE_KEY, createInitialFaults());
+  saveToStorage(TRANSIT_STORAGE_KEY, createInitialTransitStops());
 }

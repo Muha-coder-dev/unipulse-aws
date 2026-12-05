@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import ReportModalOrForm from '../components/ReportModalOrForm.vue';
 
 const router = useRouter();
 
 function handleSubmitted(): void {
   window.setTimeout(() => {
-    void router.push('/');
-  }, 900);
+    void router.push('/pulse');
+  }, 1000);
 }
 </script>
 
@@ -15,28 +15,28 @@ function handleSubmitted(): void {
   <section class="report-page">
     <div class="page-header">
       <div>
-        <h1>Report Issue or Update Venue Status</h1>
+        <h1>Report a Campus Fault</h1>
         <p class="page-subtitle">
-          Log lecture hall availability, lab conditions, or campus power, water, and Wi-Fi faults in seconds.
+          Log hostel, lecture hall, lab, power, water, or Wi-Fi issues with photo proof and optional WhatsApp resolution alerts.
         </p>
       </div>
-      <RouterLink to="/" class="btn btn-secondary">← Back to Live Board</RouterLink>
+      <RouterLink to="/pulse" class="btn btn-secondary">← Back to Live Pulse</RouterLink>
     </div>
 
     <div class="report-layout">
       <ReportModalOrForm @submitted="handleSubmitted" />
 
       <aside class="tips-card card">
-        <h2>Quick Reporting Guide</h2>
+        <h2>How Fault Resolution Works</h2>
         <ul>
           <li>
-            <strong>Students &amp; Class Reps:</strong> Confirm when a hall is free or report missing audio/projectors before classmates trek across campus.
+            <strong>1. Photo Evidence to S3:</strong> Attached photos upload directly via presigned S3 URLs without slowing down campus mobile networks.
           </li>
           <li>
-            <strong>Lecturers &amp; Coordinators:</strong> Mark venues <em>In Session</em> or <em>Available</em> when schedules shift.
+            <strong>2. Amazon SNS Admin Triage:</strong> Urgent and high-priority issues route directly to Facility Admins on the Live Pulse board.
           </li>
           <li>
-            <strong>Campus Operations:</strong> New fault reports appear immediately on the live board for triage (<em>Fault Reported</em> → <em>In Progress</em> → <em>Resolved</em>).
+            <strong>3. Instant WhatsApp Receipt:</strong> Enable WhatsApp alerts to get notified the moment Works &amp; Maintenance resolves your report.
           </li>
         </ul>
       </aside>
@@ -69,7 +69,6 @@ function handleSubmitted(): void {
 .page-subtitle {
   margin: 0.25rem 0 0;
   color: #475569;
-  font-size: 1rem;
 }
 
 .report-layout {
@@ -85,7 +84,7 @@ function handleSubmitted(): void {
 
 .tips-card h2 {
   margin: 0 0 0.85rem;
-  font-size: 1.1rem;
+  font-size: 1.08rem;
   font-weight: 800;
   color: #0f172a;
 }
@@ -96,9 +95,13 @@ function handleSubmitted(): void {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  color: #334155;
-  line-height: 1.5;
-  font-size: 0.9375rem;
+  color: #475569;
+  line-height: 1.55;
+  font-size: 0.92rem;
+}
+
+.tips-card strong {
+  color: #0f172a;
 }
 
 @media (max-width: 860px) {

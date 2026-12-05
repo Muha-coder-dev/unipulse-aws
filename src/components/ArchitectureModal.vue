@@ -1,0 +1,268 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { apiConfig, resetAllDemoState } from '../services/api';
+
+defineProps<{
+  open: boolean;
+}>();
+
+const emit = defineEmits<{
+  close: [];
+  reset: [];
+}>();
+
+const resetConfirmed = ref(false);
+
+function handleReset(): void {
+  resetAllDemoState();
+  resetConfirmed.value = true;
+  emit('reset');
+  window.setTimeout(() => {
+    resetConfirmed.value = false;
+  }, 2500);
+}
+</script>
+
+<template>
+  <div v-if="open" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="arch-title">
+    <div class="modal-card card">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">Serverless System Blueprint</span>
+          <h2 id="arch-title">UniPulse AWS Architecture &amp; Tech Stack</h2>
+        </div>
+        <button type="button" class="close-btn" aria-label="Close modal" @click="emit('close')">
+          ✕
+        </button>
+      </div>
+
+      <div class="flow-strip" aria-label="AWS Serverless Request Flow">
+        <div class="flow-node">
+          <strong>Vue 3 + Amplify</strong>
+          <span>Academic SPA</span>
+        </div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-node">
+          <strong>Amazon Cognito</strong>
+          <span>JWT Role Auth</span>
+        </div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-node">
+          <strong>API Gateway</strong>
+          <span>HTTP API</span>
+        </div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-node">
+          <strong>AWS Lambda</strong>
+          <span>Business Logic</span>
+        </div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-node">
+          <strong>DynamoDB + S3</strong>
+          <span>State &amp; Photos</span>
+        </div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-node">
+          <strong>Amazon SNS</strong>
+          <span>WhatsApp &amp; Alerts</span>
+        </div>
+      </div>
+
+      <div class="stack-grid">
+        <div class="stack-item">
+          <h3>Identity &amp; Access</h3>
+          <p>
+            Amazon Cognito User Pools issue role-scoped JWTs (<code>student</code> / <code>admin</code>) attached via <code>Authorization: Bearer</code> headers.
+          </p>
+        </div>
+        <div class="stack-item">
+          <h3>REST / HTTP API Routes</h3>
+          <p>
+            <code>GET/POST /venues</code>, <code>POST /bookings</code>, <code>GET/POST/PATCH /faults</code>, <code>GET/POST /transit</code>, and <code>POST /uploads/presign</code>.
+          </p>
+        </div>
+        <div class="stack-item">
+          <h3>Direct S3 Photo Uploads</h3>
+          <p>
+            Fault photo evidence requests a time-limited presigned S3 PUT URL from Lambda, keeping binary uploads off the API runtime.
+          </p>
+        </div>
+        <div class="stack-item">
+          <h3>SNS &amp; WhatsApp Notifications</h3>
+          <p>
+            Urgent faults trigger Amazon SNS admin alerts; marking a fault <em>Resolved</em> closes the SNS alert and dispatches a WhatsApp confirmation.
+          </p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="runtime-meta">
+          <span>Region: <code>{{ apiConfig.awsRegion }}</code></span>
+          <span>Sync: <code>{{ apiConfig.isLiveBackendConfigured ? 'AWS HTTP API' : 'Local Edge Fallback' }}</code></span>
+        </div>
+        <div class="footer-btns">
+          <button type="button" class="btn btn-secondary btn-sm" @click="handleReset">
+            {{ resetConfirmed ? 'Sample Data Reset ✓' : 'Reset Sample Data' }}
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" @click="emit('close')">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(15, 23, 42, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 820px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.eyebrow {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #059669;
+  margin-bottom: 0.2rem;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.close-btn {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  width: 2rem;
+  height: 2rem;
+  cursor: pointer;
+  color: #475569;
+  font-weight: 700;
+}
+
+.close-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.flow-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  border-radius: 0.75rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.flow-node {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.55rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+.flow-node strong {
+  color: #0f172a;
+}
+
+.flow-node span {
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.flow-arrow {
+  color: #059669;
+  font-weight: 800;
+}
+
+.stack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.stack-item {
+  padding: 0.95rem;
+  border-radius: 0.7rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.stack-item h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+
+.stack-item p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 1rem;
+}
+
+.runtime-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  font-size: 0.8125rem;
+  color: #64748b;
+}
+
+.footer-btns {
+  display: flex;
+  gap: 0.55rem;
+}
+
+@media (max-width: 680px) {
+  .stack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

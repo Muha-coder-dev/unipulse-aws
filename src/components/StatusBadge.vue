@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import type { CampusStatus } from '../types/unipulse';
+import type { CampusStatus, TransitCrowdLevel } from '../types/unipulse';
+
+type BadgeValue = CampusStatus | TransitCrowdLevel;
 
 defineProps<{
-  status: CampusStatus;
+  status: BadgeValue;
 }>();
 
-const STATUS_CLASS_MAP: Record<CampusStatus, string> = {
-  Available: 'badge-available',
-  'In Session': 'badge-session',
-  'Fault Reported': 'badge-fault',
-  'In Progress': 'badge-progress',
+const STATUS_CLASS_MAP: Record<BadgeValue, string> = {
+  Available: 'badge-emerald',
+  'Free / Walk-On': 'badge-emerald',
+  'In Session': 'badge-slate',
+  Booked: 'badge-amber',
+  'Moderate Queue': 'badge-amber',
+  'In Progress': 'badge-amber',
+  'Fault Reported': 'badge-coral',
+  'Heavy Rush': 'badge-coral',
   Resolved: 'badge-resolved',
 };
 </script>
@@ -25,10 +31,10 @@ const STATUS_CLASS_MAP: Record<CampusStatus, string> = {
 .status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.75rem;
+  gap: 0.42rem;
+  padding: 0.32rem 0.72rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -36,34 +42,34 @@ const STATUS_CLASS_MAP: Record<CampusStatus, string> = {
 }
 
 .status-dot {
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.48rem;
+  height: 0.48rem;
   border-radius: 999px;
   background-color: currentColor;
 }
 
-.badge-available {
+.badge-emerald {
   background-color: #ecfdf5;
-  color: #065f46;
+  color: #059669;
   border-color: #a7f3d0;
 }
 
-.badge-session {
-  background-color: #eff6ff;
-  color: #1e40af;
-  border-color: #bfdbfe;
+.badge-amber {
+  background-color: #fffbeb;
+  color: #d97706;
+  border-color: #fde68a;
 }
 
-.badge-fault {
+.badge-coral {
   background-color: #fef2f2;
-  color: #991b1b;
+  color: #dc2626;
   border-color: #fecaca;
 }
 
-.badge-progress {
-  background-color: #fffbeb;
-  color: #92400e;
-  border-color: #fde68a;
+.badge-slate {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
 }
 
 .badge-resolved {

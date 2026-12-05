@@ -1,51 +1,81 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { UNILORIN_PRESET_LOCATIONS } from '../data/mockUnilorinData';
-import { createCampusReport } from '../services/api';
+import { currentUser } from '../services/auth';
+import { createFaultReport, uploadFaultPhoto } from '../services/api';
 import {
   CAMPUS_CATEGORIES,
-  REPORTABLE_STATUSES,
+  FAULT_PRIORITIES,
   type CampusCategory,
-  type CampusItem,
-  type CampusStatus,
+  type FaultItem,
+  type FaultPriority,
 } from '../types/unipulse';
 
 const emit = defineEmits<{
-  submitted: [item: CampusItem];
+  submitted: [fault: FaultItem];
 }>();
 
+const route = useRoute();
 const CUSTOM_LOCATION_OPTION = '__custom__';
 
 const selectedPreset = ref<string>(UNILORIN_PRESET_LOCATIONS[0].locationName);
 const customLocation = ref('');
 const customZone = ref('');
-const photoPreviewUrl = ref('');
+const uploadedPhotoUrl = ref('');
+const uploadStatusNote = ref('');
+const isUploadingPhoto = ref(false);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
-const successItem = ref<CampusItem | null>(null);
+const successFault = ref<FaultItem | null>(null);
 
 const form = reactive<{
   category: CampusCategory;
-  status: CampusStatus;
+  priority: FaultPriority;
   note: string;
   reportedBy: string;
-  photoUrl: string;
+  whatsappAlertEnabled: boolean;
+  whatsappPhone: string;
 }>({
-  category: 'Lecture Hall',
-  status: 'Fault Reported',
+  category: UNILORIN_PRESET_LOCATIONS[0].defaultCategory,
+  priority: 'High',
   note: '',
-  reportedBy: '',
-  photoUrl: '',
+  reportedBy: currentUser.value?.name ?? '',
+  whatsappAlertEnabled: true,
+  whatsappPhone: '',
 });
+
+watch(
+  () => route.query,
+  (query) => {
+    const loc = typeof query.location === 'string' ? query.location : '';
+    const cat = typeof query.category === 'string' ? query.category : '';
+
+    if (loc) {
+      const match = UNILORIN_PRESET_LOCATIONS.find(
+        (p) => p.locationName.toLowerCase() === loc.toLowerCase(),
+      );
+      if (match) {
+        selectedPreset.value = match.locationName;
+        form.category = match.defaultCategory;
+      } else {
+        selectedPreset.value = CUSTOM_LOCATION_OPTION;
+        customLocation.value = loc;
+      }
+    }
+
+    if (cat && CAMPUS_CATEGORIES.includes(cat as CampusCategory)) {
+      form.category = cat as CampusCategory;
+    }
+  },
+  { immediate: true },
+);
 
 const isCustomLocation = computed(() => selectedPreset.value === CUSTOM_LOCATION_OPTION);
 
-const resolvedLocationName = computed(() => {
-  if (isCustomLocation.value) {
-    return customLocation.value.trim();
-  }
-  return selectedPreset.value;
-});
+const resolvedLocationName = computed(() =>
+  isCustomLocation.value ? customLocation.value.trim() : selectedPreset.value,
+);
 
 const resolvedZone = computed(() => {
   if (isCustomLocation.value) {
@@ -57,67 +87,91 @@ const resolvedZone = computed(() => {
   );
 });
 
-const activePreviewSrc = computed(() => photoPreviewUrl.value || form.photoUrl.trim());
+function handlePresetChange(): void {
+  const preset = UNILORIN_PRESET_LOCATIONS.find(
+    (item) => item.locationName === selectedPreset.value,
+  );
+  if (preset) {
+    form.category = preset.defaultCategory;
+  }
+}
 
-function handleFileSelect(event: Event): void {
+async function handleFileSelect(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) {
-    photoPreviewUrl.value = '';
     return;
   }
 
-  if (file.size > 2 * 1024 * 1024) {
-    errorMessage.value = 'Please choose an image smaller than 2 MB.';
+  if (file.size > 3 * 1024 * 1024) {
+    errorMessage.value = 'Please choose an image smaller than 3 MB.';
     input.value = '';
     return;
   }
 
   errorMessage.value = '';
-  const reader = new FileReader();
-  reader.onload = () => {
-    if (typeof reader.result === 'string') {
-      photoPreviewUrl.value = reader.result;
-    }
-  };
-  reader.readAsDataURL(file);
+  isUploadingPhoto.value = true;
+  uploadStatusNote.value = 'Uploading image via S3 presigned URL...';
+
+  try {
+    const result = await uploadFaultPhoto(file);
+    uploadedPhotoUrl.value = result.fileUrl;
+    uploadStatusNote.value =
+      result.storageMode === 's3'
+        ? 'Uploaded directly to Amazon S3.'
+        : 'Photo attached cleanly (local preview ready).';
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : 'Unable to attach photo.';
+    uploadStatusNote.value = '';
+  } finally {
+    isUploadingPhoto.value = false;
+  }
 }
 
 function clearPhoto(): void {
-  photoPreviewUrl.value = '';
-  form.photoUrl = '';
+  uploadedPhotoUrl.value = '';
+  uploadStatusNote.value = '';
 }
 
 async function handleSubmit(): Promise<void> {
   errorMessage.value = '';
-  successItem.value = null;
+  successFault.value = null;
 
   if (!resolvedLocationName.value) {
-    errorMessage.value = 'Please select or enter a Unilorin venue or campus location.';
+    errorMessage.value = 'Please select or enter a Unilorin campus location.';
     return;
   }
 
   if (form.note.trim().length < 6) {
-    errorMessage.value = 'Please provide a brief note (at least 6 characters) describing the status or issue.';
+    errorMessage.value = 'Please describe the fault in at least 6 characters.';
+    return;
+  }
+
+  if (form.whatsappAlertEnabled && !form.whatsappPhone.trim()) {
+    errorMessage.value =
+      'Enter your WhatsApp phone number or turn off WhatsApp resolution alerts.';
     return;
   }
 
   isSubmitting.value = true;
   try {
-    const created = await createCampusReport({
+    const created = await createFaultReport({
       locationName: resolvedLocationName.value,
       zone: resolvedZone.value,
       category: form.category,
-      status: form.status,
+      priority: form.priority,
       note: form.note.trim(),
-      reportedBy: form.reportedBy.trim() || 'Student / Class Rep',
-      photoUrl: activePreviewSrc.value || undefined,
+      reportedBy: form.reportedBy.trim() || currentUser.value?.name || 'Student / Class Rep',
+      photoUrl: uploadedPhotoUrl.value || undefined,
+      whatsappAlertEnabled: form.whatsappAlertEnabled,
+      whatsappPhone: form.whatsappAlertEnabled ? form.whatsappPhone.trim() : undefined,
     });
 
-    successItem.value = created;
+    successFault.value = created;
     form.note = '';
-    photoPreviewUrl.value = '';
-    form.photoUrl = '';
+    uploadedPhotoUrl.value = '';
+    uploadStatusNote.value = '';
     if (isCustomLocation.value) {
       customLocation.value = '';
       customZone.value = '';
@@ -125,7 +179,7 @@ async function handleSubmit(): Promise<void> {
     emit('submitted', created);
   } catch (error) {
     errorMessage.value =
-      error instanceof Error ? error.message : 'Unable to submit update. Please try again.';
+      error instanceof Error ? error.message : 'Unable to submit fault report.';
   } finally {
     isSubmitting.value = false;
   }
@@ -136,8 +190,13 @@ async function handleSubmit(): Promise<void> {
   <form class="report-form card" @submit.prevent="handleSubmit">
     <div class="form-grid">
       <div class="field-group">
-        <label for="preset-location">Venue / Campus Location *</label>
-        <select id="preset-location" v-model="selectedPreset" class="input-control">
+        <label for="preset-location">Campus Location *</label>
+        <select
+          id="preset-location"
+          v-model="selectedPreset"
+          class="input-control"
+          @change="handlePresetChange"
+        >
           <option
             v-for="preset in UNILORIN_PRESET_LOCATIONS"
             :key="preset.locationName"
@@ -145,7 +204,7 @@ async function handleSubmit(): Promise<void> {
           >
             {{ preset.locationName }} — {{ preset.zone }}
           </option>
-          <option :value="CUSTOM_LOCATION_OPTION">+ Other Unilorin Location (Custom)</option>
+          <option :value="CUSTOM_LOCATION_OPTION">+ Custom Unilorin Location</option>
         </select>
       </div>
 
@@ -157,7 +216,7 @@ async function handleSubmit(): Promise<void> {
             v-model="customLocation"
             type="text"
             class="input-control"
-            placeholder="e.g., Faculty of Law Moot Court"
+            placeholder="e.g., Lagos Hostel Block D"
           />
         </div>
         <div class="field-group">
@@ -167,15 +226,15 @@ async function handleSubmit(): Promise<void> {
             v-model="customZone"
             type="text"
             class="input-control"
-            placeholder="e.g., Main Campus or Mini Campus"
+            placeholder="e.g., Student Hostels or Main Campus"
           />
         </div>
       </div>
 
       <div class="field-row-2">
         <div class="field-group">
-          <label for="report-category">Category *</label>
-          <select id="report-category" v-model="form.category" class="input-control">
+          <label for="fault-category">Category *</label>
+          <select id="fault-category" v-model="form.category" class="input-control">
             <option v-for="category in CAMPUS_CATEGORIES" :key="category" :value="category">
               {{ category }}
             </option>
@@ -183,66 +242,78 @@ async function handleSubmit(): Promise<void> {
         </div>
 
         <div class="field-group">
-          <label for="report-status">Status *</label>
-          <select id="report-status" v-model="form.status" class="input-control">
-            <option v-for="status in REPORTABLE_STATUSES" :key="status" :value="status">
-              {{ status }}
+          <label for="fault-priority">Priority Level *</label>
+          <select id="fault-priority" v-model="form.priority" class="input-control">
+            <option v-for="priority in FAULT_PRIORITIES" :key="priority" :value="priority">
+              {{ priority }}
             </option>
           </select>
         </div>
       </div>
 
       <div class="field-group">
-        <label for="report-note">Details / Note *</label>
+        <label for="fault-description">Fault Description *</label>
         <textarea
-          id="report-note"
+          id="fault-description"
           v-model="form.note"
           rows="4"
           class="input-control"
-          placeholder="Example: LT 1 is free until 2:00 PM, or feeder tripped in Block B lab..."
+          placeholder="Describe the exact block, floor, room, or utility outage so maintenance can respond fast..."
         ></textarea>
       </div>
 
       <div class="field-row-2">
         <div class="field-group">
-          <label for="reported-by">Reported By (Optional)</label>
+          <label for="reported-by">Reported By</label>
           <input
             id="reported-by"
             v-model="form.reportedBy"
             type="text"
             class="input-control"
-            placeholder="e.g., 300L Class Rep, Lecturer, COMSIT"
+            placeholder="Your name, hall rep, or department"
           />
         </div>
 
         <div class="field-group">
-          <label for="photo-url">Photo URL (Optional)</label>
+          <label for="photo-file">Photo Evidence (S3 Presigned Upload)</label>
           <input
-            id="photo-url"
-            v-model="form.photoUrl"
-            type="url"
-            class="input-control"
-            placeholder="https://... (or upload image below)"
+            id="photo-file"
+            type="file"
+            accept="image/*"
+            class="input-control file-input"
+            :disabled="isUploadingPhoto"
+            @change="handleFileSelect"
           />
+          <small v-if="uploadStatusNote" class="upload-note">{{ uploadStatusNote }}</small>
         </div>
       </div>
 
-      <div class="field-group">
-        <label for="photo-file">Optional Photo Proof (Upload Preview)</label>
-        <input
-          id="photo-file"
-          type="file"
-          accept="image/*"
-          class="input-control file-input"
-          @change="handleFileSelect"
-        />
-      </div>
-
-      <div v-if="activePreviewSrc" class="preview-box">
-        <img :src="activePreviewSrc" alt="Selected fault or venue photo preview" class="preview-img" />
+      <div v-if="uploadedPhotoUrl" class="preview-box">
+        <img :src="uploadedPhotoUrl" alt="Fault evidence preview" class="preview-img" />
         <button type="button" class="btn btn-secondary btn-sm" @click="clearPhoto">
           Remove Photo
         </button>
+      </div>
+
+      <div class="whatsapp-box">
+        <label class="toggle-row">
+          <input v-model="form.whatsappAlertEnabled" type="checkbox" class="toggle-checkbox" />
+          <span>
+            <strong>WhatsApp Resolution Alert</strong>
+            <small>Notify me on WhatsApp immediately when resolved</small>
+          </span>
+        </label>
+
+        <div v-if="form.whatsappAlertEnabled" class="whatsapp-phone-field">
+          <label for="whatsapp-phone">WhatsApp Phone Number</label>
+          <input
+            id="whatsapp-phone"
+            v-model="form.whatsappPhone"
+            type="tel"
+            class="input-control"
+            placeholder="e.g., +2348031234567"
+          />
+        </div>
       </div>
     </div>
 
@@ -250,14 +321,14 @@ async function handleSubmit(): Promise<void> {
       {{ errorMessage }}
     </div>
 
-    <div v-if="successItem" class="alert alert-success" role="status">
-      <strong>Updated!</strong> "{{ successItem.locationName }}" is now marked
-      <strong>{{ successItem.status }}</strong> on the live board.
+    <div v-if="successFault" class="alert alert-success" role="status">
+      <strong>Fault Logged!</strong> "{{ successFault.locationName }}" ({{ successFault.priority }}
+      priority) is now live for Works &amp; Maintenance triage.
     </div>
 
     <div class="form-actions">
-      <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
-        {{ isSubmitting ? 'Submitting Update...' : 'Publish to Campus Board' }}
+      <button type="submit" class="btn btn-primary" :disabled="isSubmitting || isUploadingPhoto">
+        {{ isSubmitting ? 'Submitting Fault...' : 'Submit Fault Report' }}
       </button>
     </div>
   </form>
@@ -283,18 +354,24 @@ async function handleSubmit(): Promise<void> {
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.38rem;
 }
 
 .field-group label {
   font-size: 0.875rem;
   font-weight: 700;
-  color: #1e293b;
+  color: #0f172a;
 }
 
 .file-input {
-  padding: 0.5rem;
+  padding: 0.45rem;
   background-color: #f8fafc;
+}
+
+.upload-note {
+  font-size: 0.78rem;
+  color: #059669;
+  font-weight: 600;
 }
 
 .preview-box {
@@ -304,7 +381,7 @@ async function handleSubmit(): Promise<void> {
   padding: 0.75rem;
   border-radius: 0.65rem;
   background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
 }
 
 .preview-img {
@@ -312,25 +389,77 @@ async function handleSubmit(): Promise<void> {
   height: 72px;
   object-fit: cover;
   border-radius: 0.5rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
+}
+
+.whatsapp-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  cursor: pointer;
+}
+
+.toggle-checkbox {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: #059669;
+  margin-top: 0.15rem;
+}
+
+.toggle-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.toggle-row strong {
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.toggle-row small {
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.whatsapp-phone-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.whatsapp-phone-field label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .alert {
   margin-top: 1rem;
   padding: 0.85rem 1rem;
   border-radius: 0.65rem;
-  font-size: 0.9375rem;
+  font-size: 0.92rem;
 }
 
 .alert-error {
   background-color: #fef2f2;
-  color: #991b1b;
+  color: #dc2626;
   border: 1px solid #fecaca;
 }
 
 .alert-success {
   background-color: #ecfdf5;
-  color: #065f46;
+  color: #059669;
   border: 1px solid #a7f3d0;
 }
 
