@@ -46,6 +46,7 @@ export interface VenueItem {
   category: CampusCategory;
   status: VenueStatus;
   capacity?: number;
+  imageUrl?: string;
   note: string;
   updatedAt: string;
   activeBooking?: VenueBookingInfo;
@@ -121,6 +122,7 @@ export interface TransitStop {
   estimatedWaitMins: number;
   shuttleFrequency: string;
   checkInCount: number;
+  imageUrl?: string;
   lastUpdatedAt: string;
   note: string;
 }

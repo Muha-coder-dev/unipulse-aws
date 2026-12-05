@@ -232,6 +232,21 @@ defineExpose({ loadPulse });
       </div>
     </div>
 
+    <div class="campus-strip card">
+      <img
+        src="/ABG/campus-midday-walk.jpg"
+        alt="Students walking across the University of Ilorin campus"
+        class="campus-strip-img"
+        @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
+      />
+      <div class="campus-strip-copy">
+        <strong>Unilorin Live Campus Operations</strong>
+        <span>
+          Real-time room bookings, hostel power &amp; water repairs, and lecture hall readiness across Main Campus &amp; hostels.
+        </span>
+      </div>
+    </div>
+
     <div v-if="toastReceipt" class="receipt-toast card" role="status">
       <div class="receipt-content">
         <span class="receipt-dot" aria-hidden="true"></span>
@@ -378,10 +393,19 @@ defineExpose({ loadPulse });
         </div>
 
         <img
+          v-if="item.kind === 'venue' && item.imageUrl"
+          :src="item.imageUrl"
+          :alt="`Campus photo of ${item.locationName}`"
+          class="card-photo"
+          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
+        />
+
+        <img
           v-if="item.kind === 'fault' && item.photoUrl"
           :src="item.photoUrl"
           :alt="`Evidence for ${item.locationName}`"
           class="card-photo"
+          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
         />
 
         <div
@@ -521,6 +545,39 @@ defineExpose({ loadPulse });
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
+}
+
+.campus-strip {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0.9rem;
+  overflow: hidden;
+}
+
+.campus-strip-img {
+  width: 96px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 0.55rem;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.campus-strip-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.campus-strip-copy strong {
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.campus-strip-copy span {
+  font-size: 0.84rem;
+  color: #475569;
 }
 
 .receipt-toast {

@@ -289,7 +289,12 @@ async function handleSubmit(): Promise<void> {
       </div>
 
       <div v-if="uploadedPhotoUrl" class="preview-box">
-        <img :src="uploadedPhotoUrl" alt="Fault evidence preview" class="preview-img" />
+        <img
+          :src="uploadedPhotoUrl"
+          alt="Fault evidence preview"
+          class="preview-img"
+          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
+        />
         <button type="button" class="btn btn-secondary btn-sm" @click="clearPhoto">
           Remove Photo
         </button>

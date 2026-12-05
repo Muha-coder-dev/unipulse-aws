@@ -24,7 +24,7 @@ function handleDemoReset(): void {
       <div class="container footer-inner">
         <span>UniPulse · University of Ilorin Smart Campus Platform</span>
         <button type="button" class="arch-trigger" @click="isArchModalOpen = true">
-          AWS Architecture &amp; Tech Stack
+          AWS Architecture
         </button>
       </div>
     </footer>

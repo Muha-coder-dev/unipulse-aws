@@ -19,10 +19,10 @@ import type {
 } from '../types/unipulse';
 import { getAuthToken } from './auth';
 
-const VENUES_STORAGE_KEY = 'unipulse_venues_v2';
-const FAULTS_STORAGE_KEY = 'unipulse_faults_v2';
-const TRANSIT_STORAGE_KEY = 'unipulse_transit_v2';
-const DEPARTURE_ALERTS_KEY = 'unipulse_departure_alerts_v2';
+const VENUES_STORAGE_KEY = 'unipulse_venues_v3';
+const FAULTS_STORAGE_KEY = 'unipulse_faults_v3';
+const TRANSIT_STORAGE_KEY = 'unipulse_transit_v3';
+const DEPARTURE_ALERTS_KEY = 'unipulse_departure_alerts_v3';
 const REQUEST_TIMEOUT_MS = 6000;
 
 function normalizeBaseUrl(rawUrl: string | undefined): string {
@@ -447,11 +447,19 @@ export async function submitTransitCheckIn(payload: TransitCheckInPayload): Prom
     throw new Error('Transit stop not found.');
   }
 
+  const nextImageUrl =
+    target.id === 'transit-keke-stand'
+      ? '/ABG/keke-transit-line.jpg'
+      : payload.crowdLevel === 'Free / Walk-On'
+        ? '/ABG/park-quiet-offpeak.jpg'
+        : '/ABG/park-rush-queue.jpg';
+
   const updatedStop: TransitStop = {
     ...target,
     crowdLevel: payload.crowdLevel,
     estimatedWaitMins: CROWD_WAIT_MAP[payload.crowdLevel],
     checkInCount: target.checkInCount + 1,
+    imageUrl: nextImageUrl,
     lastUpdatedAt: now,
     note:
       payload.crowdLevel === 'Free / Walk-On'

@@ -76,14 +76,16 @@ function handleInstantRole(role: UserRole): void {
 <template>
   <section class="auth-wrapper">
     <div class="auth-card card">
-      <div class="auth-header">
-        <span class="auth-eyebrow">
-          {{ isCognitoConfigured ? 'Amazon Cognito Auth' : 'Unilorin Campus Access' }}
-        </span>
-        <h1>{{ mode === 'signin' ? 'Sign In to UniPulse' : 'Create Your UniPulse Account' }}</h1>
-        <p>
-          Access live lecture hall bookings, hostel fault resolution, and School Park queue forecasts.
-        </p>
+      <div class="auth-campus-banner">
+        <div class="auth-banner-overlay">
+          <span class="auth-eyebrow">
+            {{ isCognitoConfigured ? 'Amazon Cognito JWT Auth' : 'Unilorin Campus Access' }}
+          </span>
+          <h1>{{ mode === 'signin' ? 'Sign In to UniPulse' : 'Create Your UniPulse Account' }}</h1>
+          <p>
+            Access live lecture hall bookings, hostel fault resolution, and School Park queue forecasts.
+          </p>
+        </div>
       </div>
 
       <div class="tab-switch" role="tablist">
@@ -211,34 +213,48 @@ function handleInstantRole(role: UserRole): void {
 
 .auth-card {
   width: 100%;
-  max-width: 520px;
-  padding: 2rem;
+  max-width: 540px;
+  padding: 1.75rem;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.2rem;
+}
+
+.auth-campus-banner {
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background-image: url('/ABG/campus-midday-walk.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.auth-banner-overlay {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.74));
+  padding: 1.25rem;
+  color: #ffffff;
 }
 
 .auth-eyebrow {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #059669;
+  color: #6ee7b7;
   margin-bottom: 0.25rem;
 }
 
-.auth-header h1 {
+.auth-banner-overlay h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 800;
-  color: #0f172a;
+  color: #ffffff;
 }
 
-.auth-header p {
+.auth-banner-overlay p {
   margin: 0.35rem 0 0;
-  color: #475569;
-  font-size: 0.94rem;
+  color: #e2e8f0;
+  font-size: 0.9rem;
 }
 
 .tab-switch {

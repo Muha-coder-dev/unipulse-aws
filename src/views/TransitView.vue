@@ -140,6 +140,24 @@ function formatUpdatedAt(isoString: string): string {
         <h2>{{ forecastSummary.headline }}</h2>
         <p>{{ forecastSummary.detail }}</p>
       </div>
+      <div class="forecast-visuals">
+        <div class="forecast-snap">
+          <img
+            src="/ABG/park-quiet-offpeak.jpg"
+            alt="Off-peak quiet campus park window"
+            @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
+          />
+          <span>Off-Peak Walk-On</span>
+        </div>
+        <div class="forecast-snap">
+          <img
+            src="/ABG/park-rush-queue.jpg"
+            alt="Rush hour student queue at School Park"
+            @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
+          />
+          <span>Post-Lecture Rush</span>
+        </div>
+      </div>
       <div class="forecast-window">
         <strong>Projected Trend</strong>
         <span>{{ forecastSummary.nextWindow }}</span>
@@ -157,6 +175,14 @@ function formatUpdatedAt(isoString: string): string {
 
     <div v-else class="stops-grid">
       <article v-for="stop in stops" :key="stop.id" class="stop-card card">
+        <img
+          v-if="stop.imageUrl"
+          :src="stop.imageUrl"
+          :alt="`Live view of ${stop.stopName}`"
+          class="stop-photo"
+          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
+        />
+
         <div class="stop-top">
           <div>
             <h2>{{ stop.stopName }}</h2>
@@ -341,6 +367,43 @@ function formatUpdatedAt(isoString: string): string {
   font-size: 0.88rem;
   font-weight: 700;
   color: #0f172a;
+}
+
+.forecast-visuals {
+  display: flex;
+  gap: 0.65rem;
+}
+
+.forecast-snap {
+  width: 112px;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+}
+
+.forecast-snap img {
+  width: 100%;
+  height: 58px;
+  object-fit: cover;
+  display: block;
+}
+
+.forecast-snap span {
+  display: block;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0f172a;
+  text-align: center;
+}
+
+.stop-photo {
+  width: 100%;
+  height: 155px;
+  object-fit: cover;
+  border-radius: 0.65rem;
+  border: 1px solid #e2e8f0;
 }
 
 .feedback-toast {
