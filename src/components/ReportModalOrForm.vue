@@ -2,12 +2,12 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { UNILORIN_PRESET_LOCATIONS } from '../data/mockUnilorinData';
-import { currentUser } from '../services/auth';
 import { createFaultReport, uploadFaultPhoto } from '../services/api';
+import { currentUser } from '../services/auth';
 import {
-  CAMPUS_CATEGORIES,
+  FAULT_CATEGORIES,
   FAULT_PRIORITIES,
-  type CampusCategory,
+  type FaultCategory,
   type FaultItem,
   type FaultPriority,
 } from '../types/unipulse';
@@ -30,7 +30,7 @@ const errorMessage = ref('');
 const successFault = ref<FaultItem | null>(null);
 
 const form = reactive<{
-  category: CampusCategory;
+  category: FaultCategory;
   priority: FaultPriority;
   note: string;
   reportedBy: string;
@@ -64,8 +64,8 @@ watch(
       }
     }
 
-    if (cat && CAMPUS_CATEGORIES.includes(cat as CampusCategory)) {
-      form.category = cat as CampusCategory;
+    if (cat && FAULT_CATEGORIES.includes(cat as FaultCategory)) {
+      form.category = cat as FaultCategory;
     }
   },
   { immediate: true },
@@ -111,7 +111,7 @@ async function handleFileSelect(event: Event): Promise<void> {
 
   errorMessage.value = '';
   isUploadingPhoto.value = true;
-  uploadStatusNote.value = 'Uploading image via S3 presigned URL...';
+  uploadStatusNote.value = 'Uploading evidence via S3 presigned URL...';
 
   try {
     const result = await uploadFaultPhoto(file);
@@ -119,7 +119,7 @@ async function handleFileSelect(event: Event): Promise<void> {
     uploadStatusNote.value =
       result.storageMode === 's3'
         ? 'Uploaded directly to Amazon S3.'
-        : 'Photo attached cleanly (local preview ready).';
+        : 'Photo attached cleanly (live preview ready).';
   } catch (error) {
     errorMessage.value =
       error instanceof Error ? error.message : 'Unable to attach photo.';
@@ -139,7 +139,7 @@ async function handleSubmit(): Promise<void> {
   successFault.value = null;
 
   if (!resolvedLocationName.value) {
-    errorMessage.value = 'Please select or enter a Unilorin campus location.';
+    errorMessage.value = 'Please select or enter a Unilorin hall, lab, or hostel.';
     return;
   }
 
@@ -162,7 +162,7 @@ async function handleSubmit(): Promise<void> {
       category: form.category,
       priority: form.priority,
       note: form.note.trim(),
-      reportedBy: form.reportedBy.trim() || currentUser.value?.name || 'Student / Class Rep',
+      reportedBy: form.reportedBy.trim() || currentUser.value?.name || 'Unilorin Student',
       photoUrl: uploadedPhotoUrl.value || undefined,
       whatsappAlertEnabled: form.whatsappAlertEnabled,
       whatsappPhone: form.whatsappAlertEnabled ? form.whatsappPhone.trim() : undefined,
@@ -190,7 +190,7 @@ async function handleSubmit(): Promise<void> {
   <form class="report-form card" @submit.prevent="handleSubmit">
     <div class="form-grid">
       <div class="field-group">
-        <label for="preset-location">Campus Location *</label>
+        <label for="preset-location">Lecture Hall / Lab / Hostel *</label>
         <select
           id="preset-location"
           v-model="selectedPreset"
@@ -204,43 +204,50 @@ async function handleSubmit(): Promise<void> {
           >
             {{ preset.locationName }} — {{ preset.zone }}
           </option>
-          <option :value="CUSTOM_LOCATION_OPTION">+ Custom Unilorin Location</option>
+          <option :value="CUSTOM_LOCATION_OPTION">+ Custom Unilorin Hall or Facility</option>
         </select>
       </div>
 
       <div v-if="isCustomLocation" class="field-row-2">
         <div class="field-group">
-          <label for="custom-location">Custom Location Name *</label>
+          <label for="custom-location">Custom Hall / Facility Name *</label>
           <input
             id="custom-location"
             v-model="customLocation"
             type="text"
             class="input-control"
-            placeholder="e.g., Lagos Hostel Block D"
+            placeholder="e.g., Faculty of Law Lecture Theatre 2"
           />
         </div>
         <div class="field-group">
-          <label for="custom-zone">Faculty / Campus Area</label>
+          <label for="custom-zone">Faculty / Hostel Area</label>
           <input
             id="custom-zone"
             v-model="customZone"
             type="text"
             class="input-control"
-            placeholder="e.g., Student Hostels or Main Campus"
+            placeholder="e.g., Main Campus or Student Hostels"
           />
         </div>
       </div>
 
-      <div class="field-row-2">
-        <div class="field-group">
-          <label for="fault-category">Category *</label>
-          <select id="fault-category" v-model="form.category" class="input-control">
-            <option v-for="category in CAMPUS_CATEGORIES" :key="category" :value="category">
-              {{ category }}
-            </option>
-          </select>
+      <div class="field-group">
+        <label>Fault Category *</label>
+        <div class="category-pills" role="radiogroup" aria-label="Fault Category">
+          <button
+            v-for="category in FAULT_CATEGORIES"
+            :key="category"
+            type="button"
+            class="category-pill"
+            :class="{ selected: form.category === category }"
+            @click="form.category = category"
+          >
+            {{ category }}
+          </button>
         </div>
+      </div>
 
+      <div class="field-row-2">
         <div class="field-group">
           <label for="fault-priority">Priority Level *</label>
           <select id="fault-priority" v-model="form.priority" class="input-control">
@@ -249,20 +256,7 @@ async function handleSubmit(): Promise<void> {
             </option>
           </select>
         </div>
-      </div>
 
-      <div class="field-group">
-        <label for="fault-description">Fault Description *</label>
-        <textarea
-          id="fault-description"
-          v-model="form.note"
-          rows="4"
-          class="input-control"
-          placeholder="Describe the exact block, floor, room, or utility outage so maintenance can respond fast..."
-        ></textarea>
-      </div>
-
-      <div class="field-row-2">
         <div class="field-group">
           <label for="reported-by">Reported By</label>
           <input
@@ -270,22 +264,33 @@ async function handleSubmit(): Promise<void> {
             v-model="form.reportedBy"
             type="text"
             class="input-control"
-            placeholder="Your name, hall rep, or department"
+            placeholder="e.g., 300L CS Student or Class Rep"
           />
         </div>
+      </div>
 
-        <div class="field-group">
-          <label for="photo-file">Photo Evidence (S3 Presigned Upload)</label>
-          <input
-            id="photo-file"
-            type="file"
-            accept="image/*"
-            class="input-control file-input"
-            :disabled="isUploadingPhoto"
-            @change="handleFileSelect"
-          />
-          <small v-if="uploadStatusNote" class="upload-note">{{ uploadStatusNote }}</small>
-        </div>
+      <div class="field-group">
+        <label for="fault-description">Fault Details *</label>
+        <textarea
+          id="fault-description"
+          v-model="form.note"
+          rows="4"
+          class="input-control"
+          placeholder="Example: Grid power is on, but 4 ceiling LED tubes at the back row are dead during night reading (TDB)..."
+        ></textarea>
+      </div>
+
+      <div class="field-group">
+        <label for="photo-file">Photo Evidence (Amazon S3 Presigned Upload)</label>
+        <input
+          id="photo-file"
+          type="file"
+          accept="image/*"
+          class="input-control file-input"
+          :disabled="isUploadingPhoto"
+          @change="handleFileSelect"
+        />
+        <small v-if="uploadStatusNote" class="upload-note">{{ uploadStatusNote }}</small>
       </div>
 
       <div v-if="uploadedPhotoUrl" class="preview-box">
@@ -304,8 +309,8 @@ async function handleSubmit(): Promise<void> {
         <label class="toggle-row">
           <input v-model="form.whatsappAlertEnabled" type="checkbox" class="toggle-checkbox" />
           <span>
-            <strong>WhatsApp Resolution Alert</strong>
-            <small>Notify me on WhatsApp immediately when resolved</small>
+            <strong>WhatsApp Resolution Alert (Optional)</strong>
+            <small>Receive an instant WhatsApp confirmation when Works Dept resolves this fault</small>
           </span>
         </label>
 
@@ -327,13 +332,14 @@ async function handleSubmit(): Promise<void> {
     </div>
 
     <div v-if="successFault" class="alert alert-success" role="status">
-      <strong>Fault Logged!</strong> "{{ successFault.locationName }}" ({{ successFault.priority }}
-      priority) is now live for Works &amp; Maintenance triage.
+      <strong>Routed to Works Dept!</strong> "{{ successFault.locationName }}" ({{
+        successFault.category
+      }}) is now live under <strong>Fault Reported</strong>.
     </div>
 
     <div class="form-actions">
       <button type="submit" class="btn btn-primary" :disabled="isSubmitting || isUploadingPhoto">
-        {{ isSubmitting ? 'Submitting Fault...' : 'Submit Fault Report' }}
+        {{ isSubmitting ? 'Routing to Works Dept...' : 'Submit Fault to Works Dept' }}
       </button>
     </div>
   </form>
@@ -359,7 +365,7 @@ async function handleSubmit(): Promise<void> {
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 0.38rem;
+  gap: 0.4rem;
 }
 
 .field-group label {
@@ -368,8 +374,38 @@ async function handleSubmit(): Promise<void> {
   color: #0f172a;
 }
 
+.category-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.category-pill {
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #334155;
+  padding: 0.48rem 0.88rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.category-pill:hover {
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.category-pill.selected {
+  background-color: #059669;
+  color: #ffffff;
+  border-color: #059669;
+}
+
 .file-input {
-  padding: 0.45rem;
+  padding: 0.48rem;
   background-color: #f8fafc;
 }
 
@@ -390,8 +426,8 @@ async function handleSubmit(): Promise<void> {
 }
 
 .preview-img {
-  width: 96px;
-  height: 72px;
+  width: 112px;
+  height: 76px;
   object-fit: cover;
   border-radius: 0.5rem;
   border: 1px solid #e2e8f0;

@@ -5,7 +5,7 @@ import {
   createInitialVenues,
 } from '../data/mockUnilorinData';
 import type {
-  CreateBookingPayload,
+  AdminConnectPayload,
   CreateFaultPayload,
   FaultItem,
   PresignUploadRequest,
@@ -19,10 +19,11 @@ import type {
 } from '../types/unipulse';
 import { getAuthToken } from './auth';
 
-const VENUES_STORAGE_KEY = 'unipulse_venues_v3';
-const FAULTS_STORAGE_KEY = 'unipulse_faults_v3';
-const TRANSIT_STORAGE_KEY = 'unipulse_transit_v3';
-const DEPARTURE_ALERTS_KEY = 'unipulse_departure_alerts_v3';
+const VENUES_STORAGE_KEY = 'unipulse_venues_v4';
+const FAULTS_STORAGE_KEY = 'unipulse_faults_v4';
+const TRANSIT_STORAGE_KEY = 'unipulse_transit_v4';
+const DEPARTURE_ALERTS_KEY = 'unipulse_departure_alerts_v4';
+const ADMIN_MESSAGES_KEY = 'unipulse_admin_connect_v4';
 const REQUEST_TIMEOUT_MS = 6000;
 
 function normalizeBaseUrl(rawUrl: string | undefined): string {
@@ -114,7 +115,7 @@ function extractCollection<T>(payload: unknown, keys: string[]): T[] {
   throw new Error('Unexpected API response structure.');
 }
 
-// --- Venues & Bookings (/venues, /bookings) ---
+// --- Timetable-Backed Venues & Study Spaces (/venues) ---
 
 export async function fetchVenues(): Promise<VenueItem[]> {
   if (apiConfig.apiBaseUrl) {
@@ -135,54 +136,6 @@ export async function fetchVenues(): Promise<VenueItem[]> {
   return loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
 }
 
-export async function createVenueBooking(payload: CreateBookingPayload): Promise<VenueItem> {
-  const now = new Date().toISOString();
-  const bookingInfo = {
-    bookedBy: payload.bookedBy.trim(),
-    courseOrPurpose: payload.courseOrPurpose.trim(),
-    timeSlot: payload.timeSlot,
-    bookedAt: now,
-  };
-
-  if (apiConfig.apiBaseUrl) {
-    try {
-      const response = await apiFetch('/bookings', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      const updated = (await response.json()) as VenueItem;
-      if (updated?.id) {
-        const current = loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
-        const next = current.map((v) => (v.id === updated.id ? { ...updated, kind: 'venue' as const } : v));
-        saveToStorage(VENUES_STORAGE_KEY, next);
-        return { ...updated, kind: 'venue' };
-      }
-    } catch {
-      // Fall back to local booking persistence
-    }
-  }
-
-  const venues = loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
-  const target = venues.find((v) => v.id === payload.venueId);
-  if (!target) {
-    throw new Error('Selected venue could not be found.');
-  }
-
-  const updatedVenue: VenueItem = {
-    ...target,
-    status: 'Booked',
-    note: `Booked for ${bookingInfo.courseOrPurpose} (${bookingInfo.timeSlot}).`,
-    activeBooking: bookingInfo,
-    updatedAt: now,
-  };
-
-  saveToStorage(
-    VENUES_STORAGE_KEY,
-    venues.map((v) => (v.id === target.id ? updatedVenue : v)),
-  );
-  return updatedVenue;
-}
-
 export async function updateVenueStatus(
   venueId: string,
   payload: UpdateVenueStatusPayload,
@@ -197,7 +150,13 @@ export async function updateVenueStatus(
       });
       const updated = (await response.json()) as VenueItem;
       if (updated?.id) {
-        return { ...updated, kind: 'venue' };
+        const normalized = { ...updated, kind: 'venue' as const };
+        const current = loadFromStorage<VenueItem[]>(VENUES_STORAGE_KEY, createInitialVenues);
+        saveToStorage(
+          VENUES_STORAGE_KEY,
+          current.map((v) => (v.id === venueId ? normalized : v)),
+        );
+        return normalized;
       }
     } catch {
       // Fall back to local state update
@@ -213,12 +172,17 @@ export async function updateVenueStatus(
   const updatedVenue: VenueItem = {
     ...target,
     status: payload.status,
-    note:
-      payload.note ??
+    nextReadingWindow:
+      payload.nextReadingWindow ??
       (payload.status === 'Available'
-        ? 'Released and available for lectures or study sessions.'
-        : target.note),
-    activeBooking: payload.status === 'Available' ? undefined : target.activeBooking,
+        ? 'Open Now · TDB & Evening Study Access'
+        : target.nextReadingWindow),
+    note:
+      payload.note?.trim() ||
+      (payload.status === 'Available'
+        ? 'Hall cleared and available for TDB reading & student study groups.'
+        : 'Timetable session or class activity currently underway.'),
+    updatedBy: payload.updatedBy?.trim() || target.updatedBy,
     updatedAt: now,
   };
 
@@ -229,7 +193,7 @@ export async function updateVenueStatus(
   return updatedVenue;
 }
 
-// --- Faults & Resolution (/faults) ---
+// --- Works Dept Faults & Resolution (/faults) ---
 
 export async function fetchFaults(): Promise<FaultItem[]> {
   if (apiConfig.apiBaseUrl) {
@@ -260,7 +224,7 @@ export async function createFaultReport(payload: CreateFaultPayload): Promise<Fa
     status: 'Fault Reported',
     priority: payload.priority,
     note: payload.note.trim(),
-    reportedBy: payload.reportedBy?.trim() || 'Student / Class Rep',
+    reportedBy: payload.reportedBy?.trim() || 'Unilorin Student',
     photoUrl: payload.photoUrl?.trim() || undefined,
     whatsappAlertEnabled: Boolean(payload.whatsappAlertEnabled && payload.whatsappPhone?.trim()),
     whatsappPhone: payload.whatsappPhone?.trim() || undefined,
@@ -394,12 +358,12 @@ export async function uploadFaultPhoto(file: File): Promise<{
   return { fileUrl: dataUrl, storageMode: 'local' };
 }
 
-// --- Park & Transit Crowd Intelligence ---
+// --- School Park & Campus Transit Crowd Intelligence ---
 
 const CROWD_WAIT_MAP: Record<TransitCrowdLevel, number> = {
-  'Free / Walk-On': 3,
-  'Moderate Queue': 13,
-  'Heavy Rush': 26,
+  Light: 4,
+  Moderate: 13,
+  Heavy: 25,
 };
 
 export async function fetchTransitStops(): Promise<TransitStop[]> {
@@ -450,7 +414,7 @@ export async function submitTransitCheckIn(payload: TransitCheckInPayload): Prom
   const nextImageUrl =
     target.id === 'transit-keke-stand'
       ? '/ABG/keke-transit-line.jpg'
-      : payload.crowdLevel === 'Free / Walk-On'
+      : payload.crowdLevel === 'Light'
         ? '/ABG/park-quiet-offpeak.jpg'
         : '/ABG/park-rush-queue.jpg';
 
@@ -459,14 +423,15 @@ export async function submitTransitCheckIn(payload: TransitCheckInPayload): Prom
     crowdLevel: payload.crowdLevel,
     estimatedWaitMins: CROWD_WAIT_MAP[payload.crowdLevel],
     checkInCount: target.checkInCount + 1,
+    lastReporterRole: payload.reporterRole,
     imageUrl: nextImageUrl,
     lastUpdatedAt: now,
     note:
-      payload.crowdLevel === 'Free / Walk-On'
-        ? 'Verified walk-on boarding from live student check-in.'
-        : payload.crowdLevel === 'Moderate Queue'
-          ? 'Moderate student queue reported; shuttles moving steadily.'
-          : 'Heavy rush reported — allow extra buffer or use alternate gate.',
+      payload.crowdLevel === 'Light'
+        ? `Walk-on boarding verified via ${payload.reporterRole}.`
+        : payload.crowdLevel === 'Moderate'
+          ? `Moderate queue reported via ${payload.reporterRole}; shuttles moving steadily.`
+          : `Heavy rush reported via ${payload.reporterRole} — expect ~25 min wait or check next window.`,
   };
 
   saveToStorage(
@@ -482,6 +447,33 @@ export function loadDepartureAlertsPreference(): boolean {
 
 export function saveDepartureAlertsPreference(enabled: boolean): void {
   saveToStorage(DEPARTURE_ALERTS_KEY, enabled);
+}
+
+export async function submitAdminConnectRequest(
+  payload: AdminConnectPayload,
+): Promise<{ referenceId: string }> {
+  const referenceId = `UNI-${Date.now().toString(36).toUpperCase()}`;
+
+  if (apiConfig.apiBaseUrl) {
+    try {
+      await apiFetch('/admin/connect', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      // Save locally if offline
+    }
+  }
+
+  const existing = loadFromStorage<Array<AdminConnectPayload & { referenceId: string; sentAt: string }>>(
+    ADMIN_MESSAGES_KEY,
+    () => [],
+  );
+  saveToStorage(ADMIN_MESSAGES_KEY, [
+    { ...payload, referenceId, sentAt: new Date().toISOString() },
+    ...existing,
+  ]);
+  return { referenceId };
 }
 
 export function resetAllDemoState(): void {

@@ -28,8 +28,8 @@ function handleReset(): void {
     <div class="modal-card card">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">Serverless System Blueprint</span>
-          <h2 id="arch-title">UniPulse AWS Architecture &amp; Tech Stack</h2>
+          <span class="eyebrow">AWS Pitch-A-Thon Cloud Blueprint</span>
+          <h2 id="arch-title">Najib's Serverless AWS Pipeline for UniPulse</h2>
         </div>
         <button type="button" class="close-btn" aria-label="Close modal" @click="emit('close')">
           ✕
@@ -37,11 +37,6 @@ function handleReset(): void {
       </div>
 
       <div class="flow-strip" aria-label="AWS Serverless Request Flow">
-        <div class="flow-node">
-          <strong>Vue 3 + Amplify</strong>
-          <span>Academic SPA</span>
-        </div>
-        <span class="flow-arrow" aria-hidden="true">→</span>
         <div class="flow-node">
           <strong>Amazon Cognito</strong>
           <span>JWT Role Auth</span>
@@ -54,43 +49,48 @@ function handleReset(): void {
         <span class="flow-arrow" aria-hidden="true">→</span>
         <div class="flow-node">
           <strong>AWS Lambda</strong>
-          <span>Business Logic</span>
+          <span>Campus Logic</span>
         </div>
         <span class="flow-arrow" aria-hidden="true">→</span>
         <div class="flow-node">
-          <strong>DynamoDB + S3</strong>
-          <span>State &amp; Photos</span>
+          <strong>DynamoDB</strong>
+          <span>Halls, Faults &amp; Transit</span>
+        </div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-node">
+          <strong>Amazon S3</strong>
+          <span>Presigned Uploads</span>
         </div>
         <span class="flow-arrow" aria-hidden="true">→</span>
         <div class="flow-node">
           <strong>Amazon SNS</strong>
-          <span>WhatsApp &amp; Alerts</span>
+          <span>Works &amp; WhatsApp Alerts</span>
         </div>
       </div>
 
       <div class="stack-grid">
         <div class="stack-item">
-          <h3>Identity &amp; Access</h3>
+          <h3>Cognito Role-Scoped JWT</h3>
           <p>
-            Amazon Cognito User Pools issue role-scoped JWTs (<code>student</code> / <code>admin</code>) attached via <code>Authorization: Bearer</code> headers.
+            Separates Student, Verified Park Admin, and Works Dept Admin claims via <code>Authorization: Bearer</code> headers on API Gateway HTTP API.
           </p>
         </div>
         <div class="stack-item">
-          <h3>REST / HTTP API Routes</h3>
+          <h3>API Gateway + Lambda + DynamoDB</h3>
           <p>
-            <code>GET/POST /venues</code>, <code>POST /bookings</code>, <code>GET/POST/PATCH /faults</code>, <code>GET/POST /transit</code>, and <code>POST /uploads/presign</code>.
+            Low-latency serverless handlers power <code>/venues</code>, <code>/faults</code>, <code>/transit</code>, and <code>/uploads/presign</code> backed by single-digit millisecond DynamoDB reads.
           </p>
         </div>
         <div class="stack-item">
-          <h3>Direct S3 Photo Uploads</h3>
+          <h3>Direct S3 Presigned Uploads</h3>
           <p>
-            Fault photo evidence requests a time-limited presigned S3 PUT URL from Lambda, keeping binary uploads off the API runtime.
+            Fault photos (dead bulbs, broken fans, faulty sockets, hostel plumbing) upload straight from mobile browsers to S3 via time-limited presigned URLs.
           </p>
         </div>
         <div class="stack-item">
-          <h3>SNS &amp; WhatsApp Notifications</h3>
+          <h3>SNS Works Escalation &amp; Receipts</h3>
           <p>
-            Urgent faults trigger Amazon SNS admin alerts; marking a fault <em>Resolved</em> closes the SNS alert and dispatches a WhatsApp confirmation.
+            New urgent faults trigger Amazon SNS notifications to Works Dept admins; resolving a fault closes the SNS alert and sends optional WhatsApp confirmation.
           </p>
         </div>
       </div>
@@ -98,14 +98,14 @@ function handleReset(): void {
       <div class="modal-footer">
         <div class="runtime-meta">
           <span>Region: <code>{{ apiConfig.awsRegion }}</code></span>
-          <span>Sync: <code>{{ apiConfig.isLiveBackendConfigured ? 'AWS HTTP API' : 'Local Edge Fallback' }}</code></span>
+          <span>Backend: <code>{{ apiConfig.isLiveBackendConfigured ? 'AWS HTTP API' : 'Local Edge Cache' }}</code></span>
         </div>
         <div class="footer-btns">
           <button type="button" class="btn btn-secondary btn-sm" @click="handleReset">
-            {{ resetConfirmed ? 'Sample Data Reset ✓' : 'Reset Sample Data' }}
+            {{ resetConfirmed ? 'Campus State Reset ✓' : 'Reset Sample State' }}
           </button>
           <button type="button" class="btn btn-primary btn-sm" @click="emit('close')">
-            Done
+            Close
           </button>
         </div>
       </div>
@@ -118,7 +118,7 @@ function handleReset(): void {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background-color: rgba(15, 23, 42, 0.58);
+  background-color: rgba(15, 23, 42, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -145,7 +145,7 @@ function handleReset(): void {
 
 .eyebrow {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -155,7 +155,7 @@ function handleReset(): void {
 
 .modal-header h2 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.32rem;
   font-weight: 800;
   color: #0f172a;
 }
@@ -169,11 +169,6 @@ function handleReset(): void {
   cursor: pointer;
   color: #475569;
   font-weight: 700;
-}
-
-.close-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
 }
 
 .flow-strip {

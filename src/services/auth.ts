@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue';
 import type { AuthSession, UserRole } from '../types/unipulse';
 
-const AUTH_STORAGE_KEY = 'unipulse_auth_session_v1';
+const AUTH_STORAGE_KEY = 'unipulse_auth_session_v2';
 
 const cognitoUserPoolId = (import.meta.env.VITE_COGNITO_USER_POOL_ID ?? '').trim();
 const cognitoClientId = (import.meta.env.VITE_COGNITO_CLIENT_ID ?? '').trim();
@@ -58,7 +58,20 @@ export const authSession = ref<AuthSession | null>(loadSession());
 export const isAuthenticated = computed(() => Boolean(authSession.value));
 export const currentUser = computed(() => authSession.value?.user ?? null);
 export const currentRole = computed<UserRole>(() => authSession.value?.user.role ?? 'student');
-export const isAdmin = computed(() => authSession.value?.user.role === 'admin');
+export const isWorksAdmin = computed(() => authSession.value?.user.role === 'admin');
+export const isParkAdmin = computed(
+  () => authSession.value?.user.role === 'park_admin' || authSession.value?.user.role === 'admin',
+);
+
+export function getRoleLabel(role: UserRole): string {
+  if (role === 'admin') {
+    return 'Works Admin';
+  }
+  if (role === 'park_admin') {
+    return 'Verified Park Admin';
+  }
+  return 'Student';
+}
 
 export function getAuthToken(): string | null {
   return authSession.value?.jwtToken ?? null;
@@ -105,7 +118,7 @@ export async function signInWithCredentials(params: {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 
   return establishSession({
-    name: inferredName || (params.role === 'admin' ? 'Works Coordinator' : 'Unilorin Student'),
+    name: inferredName || getRoleLabel(params.role),
     email: params.email,
     role: params.role,
   });
@@ -142,7 +155,16 @@ export function startInstantPreview(role: UserRole): AuthSession {
       name: 'Engr. Tunde Adebayo',
       email: 'works.admin@unilorin.edu.ng',
       role: 'admin',
-      department: 'Physical Planning & Works Unit',
+      department: 'Works & Physical Planning Dept',
+    });
+  }
+
+  if (role === 'park_admin') {
+    return establishSession({
+      name: 'Mallam S. Yusuf',
+      email: 'park.coordinator@unilorin.edu.ng',
+      role: 'park_admin',
+      department: 'School Park & Transit Control',
     });
   }
 
@@ -154,8 +176,18 @@ export function startInstantPreview(role: UserRole): AuthSession {
   });
 }
 
-export function switchActiveRole(role: UserRole): AuthSession {
-  return startInstantPreview(role);
+export function ensureStudentSession(): AuthSession {
+  if (authSession.value) {
+    return authSession.value;
+  }
+  return startInstantPreview('student');
+}
+
+export function cycleActiveRole(): AuthSession {
+  const order: UserRole[] = ['student', 'admin', 'park_admin'];
+  const currentIdx = order.indexOf(currentRole.value);
+  const nextRole = order[(currentIdx + 1) % order.length];
+  return startInstantPreview(nextRole);
 }
 
 export function signOut(): void {

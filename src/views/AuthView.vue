@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import BrandLogo from '../components/BrandLogo.vue';
 import {
   isCognitoConfigured,
   signInWithCredentials,
@@ -77,13 +78,22 @@ function handleInstantRole(role: UserRole): void {
   <section class="auth-wrapper">
     <div class="auth-card card">
       <div class="auth-campus-banner">
+        <img
+          src="/ABG/campus-midday-walk.jpg"
+          alt="Unilorin campus walkway"
+          class="banner-bg"
+          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
+        />
         <div class="auth-banner-overlay">
-          <span class="auth-eyebrow">
-            {{ isCognitoConfigured ? 'Amazon Cognito JWT Auth' : 'Unilorin Campus Access' }}
-          </span>
+          <div class="banner-top">
+            <BrandLogo theme="dark" compact />
+            <span class="auth-eyebrow">
+              {{ isCognitoConfigured ? 'Amazon Cognito JWT' : 'Unilorin Campus Access' }}
+            </span>
+          </div>
           <h1>{{ mode === 'signin' ? 'Sign In to UniPulse' : 'Create Your UniPulse Account' }}</h1>
           <p>
-            Access live lecture hall bookings, hostel fault resolution, and School Park queue forecasts.
+            Access live lecture hall TDB windows, School Park transit updates, and Works Dept fault tracking.
           </p>
         </div>
       </div>
@@ -109,7 +119,7 @@ function handleInstantRole(role: UserRole): void {
 
       <form class="auth-form" @submit.prevent="handleSubmit">
         <div class="role-selector">
-          <label class="selector-label">Select Campus Role</label>
+          <label class="selector-label">Campus Role</label>
           <div class="role-grid">
             <button
               type="button"
@@ -117,8 +127,8 @@ function handleInstantRole(role: UserRole): void {
               :class="{ selected: form.role === 'student' }"
               @click="form.role = 'student'"
             >
-              <strong>Student / Class Rep</strong>
-              <span>Book open halls, report faults, check park queues</span>
+              <strong>Student / Rep</strong>
+              <span>Check TDB halls, submit transit check-ins &amp; faults</span>
             </button>
             <button
               type="button"
@@ -126,8 +136,17 @@ function handleInstantRole(role: UserRole): void {
               :class="{ selected: form.role === 'admin' }"
               @click="form.role = 'admin'"
             >
-              <strong>Facility Admin</strong>
-              <span>Manage bookings, start repairs &amp; resolve faults</span>
+              <strong>Works Admin</strong>
+              <span>Triage, repair &amp; resolve campus facility faults</span>
+            </button>
+            <button
+              type="button"
+              class="role-option"
+              :class="{ selected: form.role === 'park_admin' }"
+              @click="form.role = 'park_admin'"
+            >
+              <strong>Park Admin</strong>
+              <span>Post verified School Park &amp; PS Gate queue status</span>
             </button>
           </div>
         </div>
@@ -166,13 +185,13 @@ function handleInstantRole(role: UserRole): void {
         </div>
 
         <div v-if="mode === 'signup'" class="field-group">
-          <label for="auth-dept">Faculty / Unit (Optional)</label>
+          <label for="auth-dept">Faculty / Works Unit (Optional)</label>
           <input
             id="auth-dept"
             v-model="form.department"
             type="text"
             class="input-control"
-            placeholder="e.g., Faculty of CIS or Works Unit"
+            placeholder="e.g., Faculty of CIS or Works Electrical Unit"
           />
         </div>
 
@@ -183,20 +202,23 @@ function handleInstantRole(role: UserRole): void {
             isSubmitting
               ? 'Authenticating...'
               : mode === 'signin'
-                ? 'Sign In & Enter Workspace'
+                ? 'Sign In & Open Pulse'
                 : 'Create Account & Continue'
           }}
         </button>
       </form>
 
       <div class="quick-access">
-        <span>Instant 1-click access:</span>
+        <span>Quick role preview:</span>
         <div class="quick-btns">
           <button type="button" class="btn btn-secondary btn-sm" @click="handleInstantRole('student')">
-            Student Preview
+            Student
           </button>
           <button type="button" class="btn btn-secondary btn-sm" @click="handleInstantRole('admin')">
-            Facility Admin Preview
+            Works Admin
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="handleInstantRole('park_admin')">
+            Park Admin
           </button>
         </div>
       </div>
@@ -208,12 +230,12 @@ function handleInstantRole(role: UserRole): void {
 .auth-wrapper {
   display: flex;
   justify-content: center;
-  padding-top: 0.75rem;
+  padding-top: 0.5rem;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 540px;
+  max-width: 580px;
   padding: 1.75rem;
   display: flex;
   flex-direction: column;
@@ -221,32 +243,49 @@ function handleInstantRole(role: UserRole): void {
 }
 
 .auth-campus-banner {
+  position: relative;
   border-radius: 0.75rem;
   overflow: hidden;
-  background-image: url('/ABG/campus-midday-walk.jpg');
-  background-size: cover;
-  background-position: center;
+  background-color: #0f172a;
+}
+
+.banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
 }
 
 .auth-banner-overlay {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.74));
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.7));
   padding: 1.25rem;
   color: #ffffff;
 }
 
+.banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
 .auth-eyebrow {
-  display: inline-block;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #6ee7b7;
-  margin-bottom: 0.25rem;
+  color: #a7f3d0;
 }
 
 .auth-banner-overlay h1 {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.4rem;
   font-weight: 800;
   color: #ffffff;
 }
@@ -300,8 +339,8 @@ function handleInstantRole(role: UserRole): void {
 
 .role-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.65rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
 }
 
 .role-option {
@@ -309,21 +348,22 @@ function handleInstantRole(role: UserRole): void {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 0.65rem;
-  padding: 0.7rem 0.8rem;
+  padding: 0.68rem 0.72rem;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   cursor: pointer;
   font-family: inherit;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .role-option strong {
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   color: #0f172a;
 }
 
 .role-option span {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: #64748b;
   line-height: 1.35;
 }
@@ -373,10 +413,11 @@ function handleInstantRole(role: UserRole): void {
 
 .quick-btns {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
-@media (max-width: 540px) {
+@media (max-width: 600px) {
   .role-grid {
     grid-template-columns: 1fr;
   }

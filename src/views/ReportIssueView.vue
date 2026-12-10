@@ -15,9 +15,9 @@ function handleSubmitted(): void {
   <section class="report-page">
     <div class="page-header">
       <div>
-        <h1>Report a Campus Fault</h1>
+        <h1>Report Facility Fault to Works Dept</h1>
         <p class="page-subtitle">
-          Log hostel, lecture hall, lab, power, water, or Wi-Fi issues with photo proof and optional WhatsApp resolution alerts.
+          Flag dead bulbs at night, broken fans, faulty sockets, projector/PA issues, or hostel plumbing directly to Works Admins.
         </p>
       </div>
       <RouterLink to="/pulse" class="btn btn-secondary">← Back to Live Pulse</RouterLink>
@@ -27,16 +27,16 @@ function handleSubmitted(): void {
       <ReportModalOrForm @submitted="handleSubmitted" />
 
       <aside class="tips-card card">
-        <h2>How Fault Resolution Works</h2>
+        <h2>Direct Works Dept Bridge</h2>
         <ul>
           <li>
-            <strong>1. Photo Evidence to S3:</strong> Attached photos upload directly via presigned S3 URLs without slowing down campus mobile networks.
+            <strong>1. Night Reading (TDB) Lighting:</strong> Report dead hall bulbs or broken fans even when campus power is on so Works Electrical can replace tubes before evening study.
           </li>
           <li>
-            <strong>2. Amazon SNS Admin Triage:</strong> Urgent and high-priority issues route directly to Facility Admins on the Live Pulse board.
+            <strong>2. S3 Photo Evidence:</strong> Attach a clear snapshot via presigned Amazon S3 upload so Works engineers bring the right parts on the first visit.
           </li>
           <li>
-            <strong>3. Instant WhatsApp Receipt:</strong> Enable WhatsApp alerts to get notified the moment Works &amp; Maintenance resolves your report.
+            <strong>3. SNS &amp; WhatsApp Receipt:</strong> Works Admins update status (<em>Fault Reported → In Progress → Resolved</em>), closing the SNS alert and sending optional WhatsApp confirmation.
           </li>
         </ul>
       </aside>

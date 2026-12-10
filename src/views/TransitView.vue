@@ -7,6 +7,7 @@ import {
   saveDepartureAlertsPreference,
   submitTransitCheckIn,
 } from '../services/api';
+import { isParkAdmin } from '../services/auth';
 import {
   TRANSIT_CROWD_LEVELS,
   type TransitCrowdLevel,
@@ -40,50 +41,53 @@ onMounted(() => {
 const forecastSummary = computed(() => {
   const schoolPark = stops.value.find((s) => s.id === 'transit-school-park');
   const psGate = stops.value.find((s) => s.id === 'transit-ps-gate');
-  const heavyCount = stops.value.filter((s) => s.crowdLevel === 'Heavy Rush').length;
+  const heavyCount = stops.value.filter((s) => s.crowdLevel === 'Heavy').length;
 
-  if (schoolPark?.crowdLevel === 'Free / Walk-On' && heavyCount <= 1) {
+  if (schoolPark?.crowdLevel === 'Light' && heavyCount <= 1) {
     return {
       tone: 'emerald',
-      headline: 'Park is free right now — best window to leave campus',
+      headline: 'School Park is Light right now — optimal 30-min departure window',
       detail:
-        'School Park Terminus and Faculty Loop currently have walk-on boarding (3–5 min wait). Moderate build-up expected in 30 mins as afternoon lectures wrap up.',
-      nextWindow: '+15 min: Stable · +30 min: Moderate Queue',
+        'Unilorin afternoon lecture dismissal typically builds queues at School Park and PS Gate within 30 minutes. Board now for 3–5 min walk-on wait.',
+      nextWindow: 'Now: Light · +30 Mins: Moderate Rush Window',
     };
   }
 
-  if (schoolPark?.crowdLevel === 'Heavy Rush' || psGate?.crowdLevel === 'Heavy Rush' || heavyCount >= 2) {
+  if (schoolPark?.crowdLevel === 'Heavy' || psGate?.crowdLevel === 'Heavy' || heavyCount >= 2) {
     return {
       tone: 'coral',
-      headline: 'Heavy queue expected in 30 mins after afternoon lectures',
+      headline: 'Heavy rush window active across Unilorin transit hubs',
       detail:
-        'High commuter surge detected at major exit gates. Consider using Faculty Shuttle Loop or waiting 25–30 minutes for the next coaster wave.',
-      nextWindow: '+15 min: Heavy Rush · +30 min: Easing Slowly',
+        'Post-lecture commuter surge at School Park / Tanke Junction. Use the Keke / Shuttle Stand for internal drops or allow 20–25 minutes for coaster boarding.',
+      nextWindow: 'Now: Heavy · +30 Mins: Gradual Clearing',
     };
   }
 
   return {
     tone: 'amber',
-    headline: 'Moderate queue building at PS Gate & Tippa Garage',
+    headline: 'Moderate queue building ahead of the 30-min peak lecture rush',
     detail:
-      'Buses are clearing every 6–9 minutes. Boarding now avoids the heavier 30-minute post-lecture rush.',
-    nextWindow: '+15 min: Moderate · +30 min: Peak Surge Window',
+      'PS Gate and Tippa Garage are filling steadily every 6–9 minutes. Departing within 15 minutes avoids peak 4:00 PM congestion.',
+    nextWindow: 'Now: Moderate · +30 Mins: Heavy Peak Window',
   };
 });
 
 async function handleCheckIn(stop: TransitStop, level: TransitCrowdLevel): Promise<void> {
   busyStopId.value = stop.id;
   errorMessage.value = '';
+  const reporterRole = isParkAdmin.value ? 'Verified Park Admin' : 'Student Check-In';
+
   try {
     const updated = await submitTransitCheckIn({
       stopId: stop.id,
       crowdLevel: level,
+      reporterRole,
     });
     stops.value = stops.value.map((s) => (s.id === updated.id ? updated : s));
-    checkInMessage.value = `Live check-in recorded for ${updated.stopName}: ${updated.crowdLevel} (~${updated.estimatedWaitMins} min wait).`;
+    checkInMessage.value = `${updated.stopName} updated to ${updated.crowdLevel} via ${updated.lastReporterRole} (~${updated.estimatedWaitMins} min wait).`;
   } catch (error) {
     errorMessage.value =
-      error instanceof Error ? error.message : 'Unable to record check-in.';
+      error instanceof Error ? error.message : 'Unable to record queue check-in.';
   } finally {
     busyStopId.value = null;
   }
@@ -93,8 +97,8 @@ function handleToggleAlerts(): void {
   smartAlertsEnabled.value = !smartAlertsEnabled.value;
   saveDepartureAlertsPreference(smartAlertsEnabled.value);
   checkInMessage.value = smartAlertsEnabled.value
-    ? 'Smart Departure Alerts enabled — you will receive a notification when School Park drops to Free / Walk-On.'
-    : 'Smart Departure Alerts paused.';
+    ? 'Departure Alerts enabled — you will be alerted when School Park drops to Light.'
+    : 'Departure Alerts paused.';
 }
 
 function formatUpdatedAt(isoString: string): string {
@@ -117,9 +121,13 @@ function formatUpdatedAt(isoString: string): string {
   <section class="transit-page">
     <div class="page-header">
       <div>
-        <h1>Park &amp; Transit Intelligence</h1>
+        <div class="live-eyebrow">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          School Park &amp; PS Corridor
+        </div>
+        <h1>Park &amp; Campus Transit</h1>
         <p class="page-subtitle">
-          Live Unilorin shuttle wait times, student crowd check-ins, and 30-minute departure forecasts.
+          Live queue status, 30-minute Unilorin rush guidance, and one-tap mobile crowd check-ins.
         </p>
       </div>
 
@@ -130,36 +138,19 @@ function formatUpdatedAt(isoString: string): string {
         @click="handleToggleAlerts"
       >
         <span class="toggle-dot" aria-hidden="true"></span>
-        {{ smartAlertsEnabled ? 'Smart Departure Alerts: ON' : 'Enable Smart Departure Alerts' }}
+        {{ smartAlertsEnabled ? 'Departure Alerts: ON' : 'Enable Departure Alerts' }}
       </button>
     </div>
 
+    <!-- 30-Minute Rush Advisory Banner -->
     <div class="forecast-banner card" :class="`tone-${forecastSummary.tone}`">
       <div class="forecast-main">
-        <span class="forecast-eyebrow">30-Minute Smart Queue Forecast</span>
+        <span class="forecast-eyebrow">30-Minute Unilorin Rush Advisory</span>
         <h2>{{ forecastSummary.headline }}</h2>
         <p>{{ forecastSummary.detail }}</p>
       </div>
-      <div class="forecast-visuals">
-        <div class="forecast-snap">
-          <img
-            src="/ABG/park-quiet-offpeak.jpg"
-            alt="Off-peak quiet campus park window"
-            @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
-          />
-          <span>Off-Peak Walk-On</span>
-        </div>
-        <div class="forecast-snap">
-          <img
-            src="/ABG/park-rush-queue.jpg"
-            alt="Rush hour student queue at School Park"
-            @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
-          />
-          <span>Post-Lecture Rush</span>
-        </div>
-      </div>
       <div class="forecast-window">
-        <strong>Projected Trend</strong>
+        <strong>Rush Window Outlook</strong>
         <span>{{ forecastSummary.nextWindow }}</span>
       </div>
     </div>
@@ -171,65 +162,74 @@ function formatUpdatedAt(isoString: string): string {
 
     <div v-if="errorMessage" class="error-banner" role="alert">{{ errorMessage }}</div>
 
-    <div v-if="isLoading" class="empty-state card">Loading live Unilorin transit stops...</div>
+    <div v-if="isLoading" class="empty-state card">Loading live Unilorin transit hubs...</div>
 
     <div v-else class="stops-grid">
       <article v-for="stop in stops" :key="stop.id" class="stop-card card">
-        <img
-          v-if="stop.imageUrl"
-          :src="stop.imageUrl"
-          :alt="`Live view of ${stop.stopName}`"
-          class="stop-photo"
-          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
-        />
-
-        <div class="stop-top">
-          <div>
-            <h2>{{ stop.stopName }}</h2>
-            <span class="corridor-text">{{ stop.corridor }}</span>
-          </div>
-          <StatusBadge :status="stop.crowdLevel" />
-        </div>
-
-        <div class="metrics-row">
-          <div class="metric-cell">
-            <span class="metric-label">Est. Wait</span>
-            <strong>{{ stop.estimatedWaitMins }} mins</strong>
-          </div>
-          <div class="metric-cell">
-            <span class="metric-label">Shuttle Freq</span>
-            <strong>{{ stop.shuttleFrequency }}</strong>
-          </div>
-          <div class="metric-cell">
-            <span class="metric-label">Check-Ins</span>
-            <strong>{{ stop.checkInCount }}</strong>
+        <div v-if="stop.imageUrl" class="media-box">
+          <img
+            :src="stop.imageUrl"
+            :alt="`Live view of ${stop.stopName}`"
+            class="media-img"
+            @error="(e) => { (e.currentTarget as HTMLImageElement).parentElement!.style.display = 'none' }"
+          />
+          <div class="media-scrim">
+            <span class="scrim-corridor">{{ stop.corridor }}</span>
+            <strong class="scrim-title">{{ stop.stopName }}</strong>
           </div>
         </div>
 
-        <p class="stop-note">{{ stop.note }}</p>
-
-        <div class="checkin-section">
-          <div class="checkin-header">
-            <span>One-Tap Live Crowd Check-In</span>
-            <small>Updated {{ formatUpdatedAt(stop.lastUpdatedAt) }}</small>
-          </div>
-          <div class="checkin-actions">
-            <button
-              v-for="level in TRANSIT_CROWD_LEVELS"
-              :key="level"
-              type="button"
-              class="checkin-pill"
-              :class="{
-                selected: stop.crowdLevel === level,
-                'pill-emerald': level === 'Free / Walk-On',
-                'pill-amber': level === 'Moderate Queue',
-                'pill-coral': level === 'Heavy Rush',
-              }"
-              :disabled="busyStopId === stop.id"
-              @click="handleCheckIn(stop, level)"
+        <div class="stop-body">
+          <div class="stop-top">
+            <span
+              class="reporter-badge"
+              :class="stop.lastReporterRole === 'Verified Park Admin' ? 'badge-admin' : 'badge-student'"
             >
-              {{ level }}
-            </button>
+              {{ stop.lastReporterRole }}
+            </span>
+            <StatusBadge :status="stop.crowdLevel" />
+          </div>
+
+          <div class="metrics-row">
+            <div class="metric-cell">
+              <span class="metric-label">Est. Wait</span>
+              <strong>{{ stop.estimatedWaitMins }} mins</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Frequency</span>
+              <strong>{{ stop.shuttleFrequency }}</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Check-Ins</span>
+              <strong>{{ stop.checkInCount }}</strong>
+            </div>
+          </div>
+
+          <p class="stop-note">{{ stop.note }}</p>
+
+          <div class="checkin-section">
+            <div class="checkin-header">
+              <span>One-Tap Mobile Queue Check-In</span>
+              <small>{{ formatUpdatedAt(stop.lastUpdatedAt) }}</small>
+            </div>
+            <div class="checkin-actions">
+              <button
+                v-for="level in TRANSIT_CROWD_LEVELS"
+                :key="level"
+                type="button"
+                class="checkin-pill"
+                :class="{
+                  selected: stop.crowdLevel === level,
+                  'pill-emerald': level === 'Light',
+                  'pill-amber': level === 'Moderate',
+                  'pill-coral': level === 'Heavy',
+                }"
+                :disabled="busyStopId === stop.id"
+                @click="handleCheckIn(stop, level)"
+              >
+                {{ level }}
+              </button>
+            </div>
           </div>
         </div>
       </article>
@@ -250,6 +250,36 @@ function formatUpdatedAt(isoString: string): string {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.live-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #059669;
+  margin-bottom: 0.25rem;
+}
+
+.pulse-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background-color: #059669;
+  animation: pulseRing 2s infinite;
+}
+
+@keyframes pulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(5, 150, 105, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+  }
 }
 
 .page-header h1 {
@@ -324,7 +354,7 @@ function formatUpdatedAt(isoString: string): string {
 
 .forecast-eyebrow {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -334,7 +364,7 @@ function formatUpdatedAt(isoString: string): string {
 
 .forecast-main h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.22rem;
   font-weight: 800;
   color: #0f172a;
 }
@@ -354,11 +384,11 @@ function formatUpdatedAt(isoString: string): string {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  min-width: 230px;
+  min-width: 240px;
 }
 
 .forecast-window strong {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   text-transform: uppercase;
   color: #64748b;
 }
@@ -367,43 +397,6 @@ function formatUpdatedAt(isoString: string): string {
   font-size: 0.88rem;
   font-weight: 700;
   color: #0f172a;
-}
-
-.forecast-visuals {
-  display: flex;
-  gap: 0.65rem;
-}
-
-.forecast-snap {
-  width: 112px;
-  border-radius: 0.6rem;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  background-color: #ffffff;
-}
-
-.forecast-snap img {
-  width: 100%;
-  height: 58px;
-  object-fit: cover;
-  display: block;
-}
-
-.forecast-snap span {
-  display: block;
-  padding: 0.25rem 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #0f172a;
-  text-align: center;
-}
-
-.stop-photo {
-  width: 100%;
-  height: 155px;
-  object-fit: cover;
-  border-radius: 0.65rem;
-  border: 1px solid #e2e8f0;
 }
 
 .feedback-toast {
@@ -429,35 +422,95 @@ function formatUpdatedAt(isoString: string): string {
 
 .stops-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
+  gap: 1.1rem;
 }
 
 .stop-card {
-  padding: 1.25rem;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stop-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+}
+
+.media-box {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background-color: #0f172a;
+}
+
+.media-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stop-card:hover .media-img {
+  transform: scale(1.03);
+}
+
+.media-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.15) 60%);
+  padding: 0.9rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #ffffff;
+}
+
+.scrim-corridor {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.scrim-title {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.stop-body {
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex: 1;
 }
 
 .stop-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
-.stop-top h2 {
-  margin: 0;
-  font-size: 1.12rem;
-  font-weight: 800;
-  color: #0f172a;
+.reporter-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.24rem 0.58rem;
+  border-radius: 0.4rem;
 }
 
-.corridor-text {
-  font-size: 0.8125rem;
-  color: #64748b;
-  font-weight: 600;
+.badge-admin {
+  background-color: #0f172a;
+  color: #ffffff;
+}
+
+.badge-student {
+  background-color: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
 }
 
 .metrics-row {
@@ -477,14 +530,14 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .metric-label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
   color: #64748b;
 }
 
 .metric-cell strong {
-  font-size: 0.96rem;
+  font-size: 0.95rem;
   color: #0f172a;
 }
 
@@ -520,21 +573,26 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .checkin-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.45rem;
 }
 
 .checkin-pill {
   border: 1px solid #e2e8f0;
-  background-color: #ffffff;
-  color: #334155;
-  padding: 0.36rem 0.68rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
+  background-color: #f8fafc;
+  color: #0f172a;
+  padding: 0.54rem 0.5rem;
+  border-radius: 0.6rem;
+  font-size: 0.82rem;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.checkin-pill:hover:not(:disabled) {
+  border-color: #94a3b8;
 }
 
 .checkin-pill.selected.pill-emerald {

@@ -1,41 +1,33 @@
 # UniPulse v2.0 (`unipulse-aws`)
 
-**Real-time smart campus platform for the University of Ilorin (Unilorin)** delivering live lecture hall and lab bookings, hostel & utility fault resolution, and predictive School Park bus queue intelligence.
+**Real-Time Campus Transit, Timetable-Backed Hall Availability & Works Fault Reporting for the University of Ilorin (Unilorin).**
 
 ---
 
-## Core Capabilities
+## Core Modules
 
-- **Public Landing & Role-Based Auth (`/`, `/auth`):** Campus hero powered by local `public/ABG/` Unilorin photography, interactive Campus Pulse Preview, and onboarding for **Students / Class Reps** and **Facility Admins** structured for Amazon Cognito JWT authentication with instant local session fallback.
-- **Live Pulse (`/pulse`):** Unified board combining **Venue Availability & Bookings** (`/venues`, `/bookings`) with **Campus Utility & Hostel Fault Status** (`/faults`) across Rubiks Hostel, Sanusi Hostel, LT 1, NLH, ETF Hall, CIS Software Lab 2, Engineering Central Workshop, Faculty of Life Sciences Power Feeder, Main Library, and CBT Centre Lab B.
-- **Park & Transit Intelligence (`/transit`):** Live queue tracking across School Park (Terminus), Permanent Site (PS) Gate, Tanke Junction, Tippa Garage, and Keke / Shuttle Stand with 30-minute rush-hour forecasts, one-tap student crowd check-ins, and Smart Departure Alerts.
-- **Report Fault (`/report`):** Preset Unilorin & custom location reporting with priority levels, direct Amazon S3 presigned photo uploads (`/uploads/presign`), and optional **WhatsApp Resolution Alerts** paired with Amazon SNS admin alert closure.
+- **Home (`/`):** Text-first editorial landing page with Unilorin aerial backdrop, concise 3-column campus overview, data transparency strip, and instant workspace launch (`Open Campus Pulse` & `Preview as Works Admin`).
+- **Live Pulse (`/pulse`):** Timetable-backed lecture halls & study spaces (`LT 1`, `NLH`, `ETF Hall`, `CIS Lab 2`, `CBT Lab B`, `Main Library`) showing scheduled courses, next TDB / evening reading windows, live availability updates, and Works Department fault resolution (`Fault Reported → In Progress → Resolved`) including `Rubiks Hostel` and `Sanusi Hostel`.
+- **Park & Transit (`/transit`):** Live queue check-ins (`Light`, `Moderate`, `Heavy`) across `School Park (Terminus)`, `PS Gate`, `Tanke Junction`, `Tippa Garage`, and `Keke / Shuttle Stand` with `Verified Park Admin` vs. `Student Check-In` badges, 30-minute rush guidance, and Departure Alerts.
+- **Report Fault (`/report`):** Targeted Unilorin hall & hostel selector with Works fault categories (`Dead Bulbs / Lighting`, `Broken Fan / AC`, `Faulty Socket`, `Projector / PA`, `Water / Plumbing`), direct S3 presigned photo upload (`POST /uploads/presign`), and optional WhatsApp Resolution Alerts.
 
 ---
 
-## AWS Serverless Architecture
+## AWS Serverless Pipeline
 
-- **AWS Amplify:** Frontend hosting & CI/CD
-- **Amazon Cognito:** Student & Facility Admin JWT authentication (`VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID`)
-- **Amazon API Gateway (HTTP API) + AWS Lambda:** `/venues`, `/bookings`, `/faults`, `/transit`, and `/uploads/presign`
-- **Amazon DynamoDB:** Persistence for venues, bookings, faults, and transit check-ins
-- **Amazon S3:** Direct presigned URL fault photo uploads
-- **Amazon SNS + WhatsApp Alerts:** Admin escalation and automated resolution notifications
+- **Amazon Cognito:** Role-scoped JWT auth (`Student`, `Works Admin`, `Verified Park Admin`)
+- **Amazon API Gateway (HTTP API) + AWS Lambda:** `/venues`, `/faults`, `/transit`, `/uploads/presign`, `/admin/connect`
+- **Amazon DynamoDB:** Low-latency campus hall, fault, and transit check-in persistence
+- **Amazon S3:** Direct presigned photo uploads
+- **Amazon SNS:** Works Department escalation and resolution receipts
 
 ---
 
 ## Local Development
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Optional AWS environment configuration
 cp .env.example .env
-
-# 3. Run Vite dev server
 npm run dev
-
-# 4. Type-check and build
 npm run build
 ```

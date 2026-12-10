@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue';
+import { updateVenueStatus } from '../services/api';
 import { currentUser } from '../services/auth';
-import { createVenueBooking } from '../services/api';
-import { BOOKING_TIME_SLOTS, type VenueItem } from '../types/unipulse';
+import { READING_WINDOWS, VENUE_STATUSES, type VenueItem, type VenueStatus } from '../types/unipulse';
 
 const props = defineProps<{
   venue: VenueItem | null;
@@ -10,13 +10,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  booked: [venue: VenueItem];
+  updated: [venue: VenueItem];
 }>();
 
 const form = reactive({
-  timeSlot: BOOKING_TIME_SLOTS[1],
-  courseOrPurpose: '',
-  bookedBy: currentUser.value?.name ?? '',
+  status: 'Available' as VenueStatus,
+  nextReadingWindow: READING_WINDOWS[1],
+  note: '',
+  updatedBy: currentUser.value?.name ?? '',
 });
 
 const isSubmitting = ref(false);
@@ -27,8 +28,10 @@ watch(
   (nextVenue) => {
     if (nextVenue) {
       errorMessage.value = '';
-      form.courseOrPurpose = '';
-      form.bookedBy = currentUser.value?.name ?? 'Student / Class Rep';
+      form.status = nextVenue.status;
+      form.nextReadingWindow = nextVenue.nextReadingWindow;
+      form.note = nextVenue.note;
+      form.updatedBy = currentUser.value?.name ?? 'Class Rep / Student';
     }
   },
 );
@@ -37,25 +40,19 @@ async function handleSubmit(): Promise<void> {
   if (!props.venue) {
     return;
   }
-  if (form.courseOrPurpose.trim().length < 3) {
-    errorMessage.value = 'Please enter a course code or booking purpose.';
-    return;
-  }
-
   isSubmitting.value = true;
   errorMessage.value = '';
   try {
-    const updated = await createVenueBooking({
-      venueId: props.venue.id,
-      locationName: props.venue.locationName,
-      timeSlot: form.timeSlot,
-      courseOrPurpose: form.courseOrPurpose.trim(),
-      bookedBy: form.bookedBy.trim() || 'Student / Class Rep',
+    const updated = await updateVenueStatus(props.venue.id, {
+      status: form.status,
+      nextReadingWindow: form.nextReadingWindow,
+      note: form.note.trim(),
+      updatedBy: form.updatedBy.trim() || 'Student / Class Rep',
     });
-    emit('booked', updated);
+    emit('updated', updated);
   } catch (error) {
     errorMessage.value =
-      error instanceof Error ? error.message : 'Could not complete booking.';
+      error instanceof Error ? error.message : 'Unable to update hall status.';
   } finally {
     isSubmitting.value = false;
   }
@@ -63,48 +60,57 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="venue" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="booking-title">
+  <div v-if="venue" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hall-status-title">
     <div class="modal-card card">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">Quick Time-Slot Booking</span>
-          <h2 id="booking-title">{{ venue.locationName }}</h2>
-          <p class="modal-sub">{{ venue.zone }} · {{ venue.category }}</p>
+          <span class="eyebrow">Timetable &amp; TDB Study Availability</span>
+          <h2 id="hall-status-title">{{ venue.locationName }}</h2>
+          <p class="modal-sub">{{ venue.scheduledCourse }}</p>
         </div>
         <button type="button" class="close-btn" aria-label="Close modal" @click="emit('close')">
           ✕
         </button>
       </div>
 
-      <form class="booking-form" @submit.prevent="handleSubmit">
+      <form class="status-form" @submit.prevent="handleSubmit">
         <div class="field-group">
-          <label for="booking-slot">Select Time Slot</label>
-          <select id="booking-slot" v-model="form.timeSlot" class="input-control">
-            <option v-for="slot in BOOKING_TIME_SLOTS" :key="slot" :value="slot">
-              {{ slot }}
+          <label for="venue-status">Current Hall Status</label>
+          <select id="venue-status" v-model="form.status" class="input-control">
+            <option v-for="status in VENUE_STATUSES" :key="status" :value="status">
+              {{ status === 'Available' ? 'Available (Open for TDB / Study)' : 'In Session (Scheduled Class Ongoing)' }}
             </option>
           </select>
         </div>
 
         <div class="field-group">
-          <label for="booking-purpose">Course Code or Study Purpose *</label>
-          <input
-            id="booking-purpose"
-            v-model="form.courseOrPurpose"
-            type="text"
-            class="input-control"
-            placeholder="e.g., CSC 301 Tutorial / Group Study"
-          />
+          <label for="reading-window">Free Reading / TDB Window</label>
+          <select id="reading-window" v-model="form.nextReadingWindow" class="input-control">
+            <option v-for="win in READING_WINDOWS" :key="win" :value="win">
+              {{ win }}
+            </option>
+          </select>
         </div>
 
         <div class="field-group">
-          <label for="booking-owner">Reserved By</label>
+          <label for="hall-note">Live Condition Note (Power, Lighting, Seating)</label>
+          <textarea
+            id="hall-note"
+            v-model="form.note"
+            rows="3"
+            class="input-control"
+            placeholder="e.g., Class ended early; lights & fans working for evening/TDB reading..."
+          ></textarea>
+        </div>
+
+        <div class="field-group">
+          <label for="updated-by">Updated By</label>
           <input
-            id="booking-owner"
-            v-model="form.bookedBy"
+            id="updated-by"
+            v-model="form.updatedBy"
             type="text"
             class="input-control"
-            placeholder="Your name or class rep role"
+            placeholder="Your name or class rep title"
           />
         </div>
 
@@ -113,7 +119,7 @@ async function handleSubmit(): Promise<void> {
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" @click="emit('close')">Cancel</button>
           <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
-            {{ isSubmitting ? 'Reserving...' : 'Confirm Venue Booking' }}
+            {{ isSubmitting ? 'Updating...' : 'Save Availability Update' }}
           </button>
         </div>
       </form>
@@ -135,7 +141,7 @@ async function handleSubmit(): Promise<void> {
 
 .modal-card {
   width: 100%;
-  max-width: 500px;
+  max-width: 520px;
   padding: 1.5rem;
 }
 
@@ -149,7 +155,7 @@ async function handleSubmit(): Promise<void> {
 
 .eyebrow {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -166,7 +172,7 @@ async function handleSubmit(): Promise<void> {
 
 .modal-sub {
   margin: 0.2rem 0 0;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   color: #64748b;
 }
 
@@ -181,20 +187,20 @@ async function handleSubmit(): Promise<void> {
   font-weight: 700;
 }
 
-.booking-form {
+.status-form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.95rem;
 }
 
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 0.38rem;
+  gap: 0.35rem;
 }
 
 .field-group label {
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: #0f172a;
 }

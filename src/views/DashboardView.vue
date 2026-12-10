@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import BookingModal from '../components/BookingModal.vue';
+import HallStatusModal from '../components/HallStatusModal.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import {
   fetchFaults,
@@ -9,12 +9,10 @@ import {
   updateFaultStatus,
   updateVenueStatus,
 } from '../services/api';
-import { isAdmin } from '../services/auth';
+import { isWorksAdmin } from '../services/auth';
 import {
-  CAMPUS_CATEGORIES,
   FAULT_STATUSES,
   VENUE_STATUSES,
-  type CampusCategory,
   type CampusStatus,
   type FaultItem,
   type PulseItem,
@@ -27,13 +25,12 @@ const venues = ref<VenueItem[]>([]);
 const faults = ref<FaultItem[]>([]);
 const isLoading = ref(true);
 const busyId = ref<string | null>(null);
-const bookingTarget = ref<VenueItem | null>(null);
+const editingVenue = ref<VenueItem | null>(null);
 const errorMessage = ref('');
 const toastReceipt = ref<{ title: string; detail: string } | null>(null);
 
 const searchQuery = ref('');
 const selectedScope = ref<'All' | 'Venues' | 'Faults'>('All');
-const selectedCategory = ref<'All' | CampusCategory>('All');
 const selectedStatus = ref<'All' | CampusStatus>('All');
 
 const allStatusOptions: CampusStatus[] = [...VENUE_STATUSES, ...FAULT_STATUSES];
@@ -57,17 +54,15 @@ onMounted(() => {
   void loadPulse();
 });
 
-const summary = computed(() => {
-  const availableVenues = venues.value.filter((v) => v.status === 'Available').length;
-  const activeBookings = venues.value.filter(
-    (v) => v.status === 'Booked' || v.status === 'In Session',
-  ).length;
-  const openFaults = faults.value.filter(
+const kpis = computed(() => {
+  const openReadingHalls = venues.value.filter((v) => v.status === 'Available').length;
+  const classesInSession = venues.value.filter((v) => v.status === 'In Session').length;
+  const openWorksFaults = faults.value.filter(
     (f) => f.status === 'Fault Reported' || f.status === 'In Progress',
   ).length;
-  const resolvedFaults = faults.value.filter((f) => f.status === 'Resolved').length;
+  const resolvedToday = faults.value.filter((f) => f.status === 'Resolved').length;
 
-  return { availableVenues, activeBookings, openFaults, resolvedFaults };
+  return { openReadingHalls, classesInSession, openWorksFaults, resolvedToday };
 });
 
 const combinedItems = computed<PulseItem[]>(() => [...venues.value, ...faults.value]);
@@ -82,9 +77,6 @@ const filteredItems = computed(() => {
     if (selectedScope.value === 'Faults' && item.kind !== 'fault') {
       return false;
     }
-    if (selectedCategory.value !== 'All' && item.category !== selectedCategory.value) {
-      return false;
-    }
     if (selectedStatus.value !== 'All' && item.status !== selectedStatus.value) {
       return false;
     }
@@ -96,7 +88,7 @@ const filteredItems = computed(() => {
       item.zone,
       item.category,
       item.note,
-      item.kind === 'fault' ? item.reportedBy : item.activeBooking?.courseOrPurpose ?? '',
+      item.kind === 'venue' ? `${item.scheduledCourse} ${item.nextReadingWindow}` : item.reportedBy,
     ]
       .join(' ')
       .toLowerCase();
@@ -113,17 +105,34 @@ function showReceipt(title: string, detail: string): void {
   }, 6000);
 }
 
-function openBookingModal(venue: VenueItem): void {
-  bookingTarget.value = venue;
+function handleVenueUpdated(updated: VenueItem): void {
+  venues.value = venues.value.map((v) => (v.id === updated.id ? updated : v));
+  editingVenue.value = null;
+  showReceipt(
+    `Updated: ${updated.locationName}`,
+    `Hall status is now ${updated.status} (${updated.nextReadingWindow}).`,
+  );
 }
 
-function handleVenueBooked(updated: VenueItem): void {
-  venues.value = venues.value.map((v) => (v.id === updated.id ? updated : v));
-  bookingTarget.value = null;
-  showReceipt(
-    `Venue Booked: ${updated.locationName}`,
-    `Reserved for ${updated.activeBooking?.timeSlot ?? 'selected slot'}.`,
-  );
+async function quickMarkAvailable(venue: VenueItem): Promise<void> {
+  busyId.value = venue.id;
+  errorMessage.value = '';
+  try {
+    const updated = await updateVenueStatus(venue.id, {
+      status: 'Available',
+      nextReadingWindow: 'Open Now · TDB Night Reading & Study',
+    });
+    venues.value = venues.value.map((v) => (v.id === updated.id ? updated : v));
+    showReceipt(
+      `${updated.locationName} Open for Reading`,
+      'Marked Available for TDB & student study groups.',
+    );
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : 'Unable to update hall status.';
+  } finally {
+    busyId.value = null;
+  }
 }
 
 function goReportFault(item: PulseItem): void {
@@ -131,27 +140,8 @@ function goReportFault(item: PulseItem): void {
     path: '/report',
     query: {
       location: item.locationName,
-      category: item.category,
     },
   });
-}
-
-async function handleMarkVenueAvailable(venue: VenueItem): Promise<void> {
-  busyId.value = venue.id;
-  errorMessage.value = '';
-  try {
-    const updated = await updateVenueStatus(venue.id, { status: 'Available' });
-    venues.value = venues.value.map((v) => (v.id === updated.id ? updated : v));
-    showReceipt(
-      `${updated.locationName} Marked Available`,
-      'Students and lecturers can now book this space.',
-    );
-  } catch (error) {
-    errorMessage.value =
-      error instanceof Error ? error.message : 'Unable to release venue.';
-  } finally {
-    busyId.value = null;
-  }
 }
 
 async function handleFaultTransition(
@@ -165,17 +155,18 @@ async function handleFaultTransition(
     faults.value = faults.value.map((f) => (f.id === updated.id ? updated : f));
 
     if (nextStatus === 'Resolved') {
-      const whatsappPart = updated.whatsappAlertEnabled && updated.whatsappPhone
-        ? ` WhatsApp resolution update dispatched to ${updated.whatsappPhone}.`
-        : ' Resolution confirmation logged for the complainant.';
+      const whatsappPart =
+        updated.whatsappAlertEnabled && updated.whatsappPhone
+          ? ` WhatsApp resolution receipt dispatched to ${updated.whatsappPhone}.`
+          : ' Resolution receipt logged for campus reporters.';
       showReceipt(
-        `Fault Resolved · ${updated.locationName}`,
+        `Works Fault Resolved · ${updated.locationName}`,
         `Amazon SNS Admin Alert closed.${whatsappPart}`,
       );
     } else {
       showReceipt(
         `Repair Started · ${updated.locationName}`,
-        'Maintenance status updated to In Progress.',
+        'Works Dept team dispatched; fault is now In Progress.',
       );
     }
   } catch (error) {
@@ -208,7 +199,6 @@ function formatUpdatedAt(isoString: string): string {
 function resetFilters(): void {
   searchQuery.value = '';
   selectedScope.value = 'All';
-  selectedCategory.value = 'All';
   selectedStatus.value = 'All';
 }
 
@@ -219,31 +209,20 @@ defineExpose({ loadPulse });
   <section class="pulse-page">
     <div class="page-header">
       <div>
+        <div class="live-eyebrow">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Live Timetable &amp; Works Sync
+        </div>
         <h1>Live Campus Pulse</h1>
         <p class="page-subtitle">
-          Real-time Unilorin venue bookings and campus utility &amp; hostel fault tracking.
+          Timetable-backed Unilorin lecture halls, TDB reading windows, and Works Department fault resolution.
         </p>
       </div>
       <div class="header-actions">
         <button type="button" class="btn btn-secondary" :disabled="isLoading" @click="loadPulse">
           {{ isLoading ? 'Syncing...' : 'Refresh Pulse' }}
         </button>
-        <RouterLink to="/report" class="btn btn-primary">+ Report Fault</RouterLink>
-      </div>
-    </div>
-
-    <div class="campus-strip card">
-      <img
-        src="/ABG/campus-midday-walk.jpg"
-        alt="Students walking across the University of Ilorin campus"
-        class="campus-strip-img"
-        @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
-      />
-      <div class="campus-strip-copy">
-        <strong>Unilorin Live Campus Operations</strong>
-        <span>
-          Real-time room bookings, hostel power &amp; water repairs, and lecture hall readiness across Main Campus &amp; hostels.
-        </span>
+        <RouterLink to="/report" class="btn btn-primary">+ Report Hall Fault</RouterLink>
       </div>
     </div>
 
@@ -258,22 +237,23 @@ defineExpose({ loadPulse });
       <button type="button" class="toast-close" @click="toastReceipt = null">✕</button>
     </div>
 
-    <div class="summary-strip">
-      <div class="summary-card card">
-        <span class="summary-label">Available Venues</span>
-        <strong class="summary-value text-emerald">{{ summary.availableVenues }}</strong>
+    <!-- Animated KPI Strip -->
+    <div class="kpi-strip">
+      <div class="kpi-card card">
+        <span class="kpi-label">Open Reading Halls</span>
+        <strong class="kpi-value text-emerald">{{ kpis.openReadingHalls }}</strong>
       </div>
-      <div class="summary-card card">
-        <span class="summary-label">In Session / Booked</span>
-        <strong class="summary-value text-amber">{{ summary.activeBookings }}</strong>
+      <div class="kpi-card card">
+        <span class="kpi-label">Classes in Session</span>
+        <strong class="kpi-value text-navy">{{ kpis.classesInSession }}</strong>
       </div>
-      <div class="summary-card card">
-        <span class="summary-label">Open Faults</span>
-        <strong class="summary-value text-coral">{{ summary.openFaults }}</strong>
+      <div class="kpi-card card">
+        <span class="kpi-label">Open Works Faults</span>
+        <strong class="kpi-value text-coral">{{ kpis.openWorksFaults }}</strong>
       </div>
-      <div class="summary-card card">
-        <span class="summary-label">Resolved</span>
-        <strong class="summary-value text-slate">{{ summary.resolvedFaults }}</strong>
+      <div class="kpi-card card">
+        <span class="kpi-label">Resolved Today</span>
+        <strong class="kpi-value text-amber">{{ kpis.resolvedToday }}</strong>
       </div>
     </div>
 
@@ -283,8 +263,8 @@ defineExpose({ loadPulse });
           v-model="searchQuery"
           type="search"
           class="input-control search-input"
-          placeholder="Search Rubiks Hostel, Sanusi Hostel, LT 1, NLH, ETF Hall, labs..."
-          aria-label="Search venues and faults"
+          placeholder="Search LT 1, NLH, ETF Hall, CIS Lab 2, Rubiks Hostel, dead bulbs..."
+          aria-label="Search halls and Works faults"
         />
         <div class="scope-tabs">
           <button
@@ -301,7 +281,7 @@ defineExpose({ loadPulse });
             :class="{ active: selectedScope === 'Venues' }"
             @click="selectedScope = 'Venues'"
           >
-            Venues &amp; Bookings
+            Halls &amp; Timetables
           </button>
           <button
             type="button"
@@ -309,31 +289,9 @@ defineExpose({ loadPulse });
             :class="{ active: selectedScope === 'Faults' }"
             @click="selectedScope = 'Faults'"
           >
-            Utility &amp; Faults
+            Works Dept Faults
           </button>
         </div>
-      </div>
-
-      <div class="pill-group">
-        <span class="pill-label">Category:</span>
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ 'is-selected': selectedCategory === 'All' }"
-          @click="selectedCategory = 'All'"
-        >
-          All
-        </button>
-        <button
-          v-for="category in CAMPUS_CATEGORIES"
-          :key="category"
-          type="button"
-          class="filter-pill"
-          :class="{ 'is-selected': selectedCategory === category }"
-          @click="selectedCategory = category"
-        >
-          {{ category }}
-        </button>
       </div>
 
       <div class="pill-group">
@@ -364,97 +322,88 @@ defineExpose({ loadPulse });
     <div v-if="isLoading" class="empty-state card">Loading Unilorin Live Pulse...</div>
 
     <div v-else-if="filteredItems.length === 0" class="empty-state card">
-      <p>No campus venues or fault items match your current filters.</p>
+      <p>No halls or Works faults match your current filters.</p>
       <button type="button" class="btn btn-secondary" @click="resetFilters">Reset Filters</button>
     </div>
 
     <div v-else class="board-grid">
       <article v-for="item in filteredItems" :key="item.id" class="pulse-card card">
-        <div class="card-top">
-          <div class="meta-row">
-            <span class="kind-pill" :class="item.kind === 'venue' ? 'kind-venue' : 'kind-fault'">
-              {{ item.kind === 'venue' ? 'Venue' : `Fault · ${item.priority}` }}
-            </span>
-            <span class="category-tag">{{ item.category }}</span>
-          </div>
-          <StatusBadge :status="item.status" />
-        </div>
-
-        <div>
-          <h2 class="card-title">{{ item.locationName }}</h2>
-          <span class="zone-text">{{ item.zone }}</span>
-        </div>
-
-        <p class="card-note">{{ item.note }}</p>
-
-        <div v-if="item.kind === 'venue' && item.activeBooking" class="booking-chip">
-          <strong>{{ item.activeBooking.courseOrPurpose }}</strong>
-          <span>{{ item.activeBooking.timeSlot }} · {{ item.activeBooking.bookedBy }}</span>
-        </div>
-
-        <img
-          v-if="item.kind === 'venue' && item.imageUrl"
-          :src="item.imageUrl"
-          :alt="`Campus photo of ${item.locationName}`"
-          class="card-photo"
-          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
-        />
-
-        <img
-          v-if="item.kind === 'fault' && item.photoUrl"
-          :src="item.photoUrl"
-          :alt="`Evidence for ${item.locationName}`"
-          class="card-photo"
-          @error="(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }"
-        />
-
         <div
-          v-if="item.kind === 'fault' && item.whatsappAlertEnabled"
-          class="whatsapp-indicator"
+          v-if="(item.kind === 'venue' && item.imageUrl) || (item.kind === 'fault' && item.photoUrl)"
+          class="media-box"
         >
-          <span>
+          <img
+            :src="item.kind === 'venue' ? item.imageUrl : item.photoUrl"
+            :alt="`View of ${item.locationName}`"
+            class="media-img"
+            @error="(e) => { (e.currentTarget as HTMLImageElement).parentElement!.style.display = 'none' }"
+          />
+          <div class="media-scrim">
+            <span class="scrim-zone">{{ item.zone }}</span>
+            <strong class="scrim-title">{{ item.locationName }}</strong>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-top">
+            <div class="meta-row">
+              <span class="kind-pill" :class="item.kind === 'venue' ? 'kind-venue' : 'kind-fault'">
+                {{ item.kind === 'venue' ? item.category : `Works Fault · ${item.priority}` }}
+              </span>
+              <span v-if="item.kind === 'fault'" class="category-tag">{{ item.category }}</span>
+            </div>
+            <StatusBadge :status="item.status" />
+          </div>
+
+          <div
+            v-if="!(item.kind === 'venue' && item.imageUrl) && !(item.kind === 'fault' && item.photoUrl)"
+          >
+            <h2 class="card-title">{{ item.locationName }}</h2>
+            <span class="zone-text">{{ item.zone }}</span>
+          </div>
+
+          <div v-if="item.kind === 'venue'" class="timetable-box">
+            <div class="timetable-row">
+              <span>Timetable</span>
+              <strong>{{ item.scheduledCourse }}</strong>
+            </div>
+            <div class="timetable-row">
+              <span>Reading / TDB</span>
+              <strong class="text-emerald">{{ item.nextReadingWindow }}</strong>
+            </div>
+          </div>
+
+          <p class="card-note">{{ item.note }}</p>
+
+          <div v-if="item.kind === 'fault' && item.whatsappAlertEnabled" class="whatsapp-indicator">
             {{
               item.status === 'Resolved'
-                ? '✓ SNS Alert Closed · WhatsApp Resolution Sent'
+                ? '✓ Amazon SNS Alert Closed · WhatsApp Resolution Sent'
                 : 'WhatsApp Resolution Alert Armed'
             }}
-          </span>
-        </div>
-
-        <div class="card-footer">
-          <div class="card-timestamp">
-            <span>Updated {{ formatUpdatedAt(item.updatedAt) }}</span>
-            <span v-if="item.kind === 'fault'"> · {{ item.reportedBy }}</span>
-            <span v-else-if="item.capacity"> · {{ item.capacity }} seats</span>
           </div>
 
-          <div class="card-actions">
-            <!-- Venue actions -->
-            <template v-if="item.kind === 'venue'">
-              <template v-if="item.status === 'Available'">
+          <div class="card-footer">
+            <div class="card-timestamp">
+              <span>Updated {{ formatUpdatedAt(item.updatedAt) }}</span>
+              <span> · {{ item.kind === 'venue' ? item.updatedBy : item.reportedBy }}</span>
+            </div>
+
+            <div class="card-actions">
+              <template v-if="item.kind === 'venue'">
                 <button
                   type="button"
                   class="btn btn-primary btn-sm"
-                  @click="openBookingModal(item)"
+                  @click="editingVenue = item"
                 >
-                  Book Venue
+                  Update Study Status
                 </button>
                 <button
+                  v-if="item.status === 'In Session' && isWorksAdmin"
                   type="button"
                   class="btn btn-secondary btn-sm"
-                  @click="goReportFault(item)"
-                >
-                  Report Fault
-                </button>
-              </template>
-
-              <template v-else>
-                <button
-                  v-if="isAdmin"
-                  type="button"
-                  class="btn btn-primary btn-sm"
                   :disabled="busyId === item.id"
-                  @click="handleMarkVenueAvailable(item)"
+                  @click="quickMarkAvailable(item)"
                 >
                   Mark Available
                 </button>
@@ -466,49 +415,48 @@ defineExpose({ loadPulse });
                   Report Fault
                 </button>
               </template>
-            </template>
 
-            <!-- Fault actions -->
-            <template v-else>
-              <template v-if="item.status === 'Fault Reported' && isAdmin">
-                <button
-                  type="button"
-                  class="btn btn-amber btn-sm"
-                  :disabled="busyId === item.id"
-                  @click="handleFaultTransition(item, 'In Progress')"
-                >
-                  Start Repair
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  :disabled="busyId === item.id"
-                  @click="handleFaultTransition(item, 'Resolved')"
-                >
-                  Mark Resolved
-                </button>
-              </template>
+              <template v-else>
+                <template v-if="item.status === 'Fault Reported' && isWorksAdmin">
+                  <button
+                    type="button"
+                    class="btn btn-amber btn-sm"
+                    :disabled="busyId === item.id"
+                    @click="handleFaultTransition(item, 'In Progress')"
+                  >
+                    Start Repair
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    :disabled="busyId === item.id"
+                    @click="handleFaultTransition(item, 'Resolved')"
+                  >
+                    Mark Resolved
+                  </button>
+                </template>
 
-              <template v-else-if="item.status === 'In Progress' && isAdmin">
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  :disabled="busyId === item.id"
-                  @click="handleFaultTransition(item, 'Resolved')"
-                >
-                  Mark Resolved
-                </button>
+                <template v-else-if="item.status === 'In Progress' && isWorksAdmin">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    :disabled="busyId === item.id"
+                    @click="handleFaultTransition(item, 'Resolved')"
+                  >
+                    Mark Resolved
+                  </button>
+                </template>
               </template>
-            </template>
+            </div>
           </div>
         </div>
       </article>
     </div>
 
-    <BookingModal
-      :venue="bookingTarget"
-      @close="bookingTarget = null"
-      @booked="handleVenueBooked"
+    <HallStatusModal
+      :venue="editingVenue"
+      @close="editingVenue = null"
+      @updated="handleVenueUpdated"
     />
   </section>
 </template>
@@ -528,6 +476,36 @@ defineExpose({ loadPulse });
   gap: 1rem;
 }
 
+.live-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #059669;
+  margin-bottom: 0.25rem;
+}
+
+.pulse-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background-color: #059669;
+  animation: pulseRing 2s infinite;
+}
+
+@keyframes pulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(5, 150, 105, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+  }
+}
+
 .page-header h1 {
   margin: 0;
   font-size: 1.75rem;
@@ -538,46 +516,13 @@ defineExpose({ loadPulse });
 .page-subtitle {
   margin: 0.25rem 0 0;
   color: #475569;
-  font-size: 0.98rem;
+  font-size: 0.96rem;
 }
 
 .header-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
-}
-
-.campus-strip {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.65rem 0.9rem;
-  overflow: hidden;
-}
-
-.campus-strip-img {
-  width: 96px;
-  height: 58px;
-  object-fit: cover;
-  border-radius: 0.55rem;
-  border: 1px solid #e2e8f0;
-  flex-shrink: 0;
-}
-
-.campus-strip-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.campus-strip-copy strong {
-  font-size: 0.92rem;
-  color: #0f172a;
-}
-
-.campus-strip-copy span {
-  font-size: 0.84rem;
-  color: #475569;
 }
 
 .receipt-toast {
@@ -626,28 +571,33 @@ defineExpose({ loadPulse });
   font-weight: 700;
 }
 
-.summary-strip {
+.kpi-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.summary-card {
-  padding: 1rem 1.2rem;
+.kpi-card {
+  padding: 1.05rem 1.2rem;
   display: flex;
   flex-direction: column;
   gap: 0.28rem;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.summary-label {
-  font-size: 0.78rem;
+.kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+.kpi-label {
+  font-size: 0.76rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #64748b;
 }
 
-.summary-value {
+.kpi-value {
   font-size: 1.85rem;
   font-weight: 800;
   color: #0f172a;
@@ -657,16 +607,16 @@ defineExpose({ loadPulse });
   color: #059669;
 }
 
+.text-navy {
+  color: #0f172a;
+}
+
 .text-amber {
   color: #d97706;
 }
 
 .text-coral {
   color: #dc2626;
-}
-
-.text-slate {
-  color: #334155;
 }
 
 .filters-panel {
@@ -740,11 +690,6 @@ defineExpose({ loadPulse });
   cursor: pointer;
 }
 
-.filter-pill:hover {
-  border-color: #cbd5e1;
-  color: #0f172a;
-}
-
 .filter-pill.is-selected {
   background-color: #0f172a;
   color: #ffffff;
@@ -753,15 +698,73 @@ defineExpose({ loadPulse });
 
 .board-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1.1rem;
 }
 
 .pulse-card {
-  padding: 1.2rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pulse-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+}
+
+.media-box {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background-color: #0f172a;
+}
+
+.media-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pulse-card:hover .media-img {
+  transform: scale(1.03);
+}
+
+.media-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.88) 0%, rgba(15, 23, 42, 0.15) 60%);
+  padding: 0.9rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #ffffff;
+}
+
+.scrim-zone {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scrim-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.card-body {
+  padding: 1.15rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  flex: 1;
 }
 
 .card-top {
@@ -810,7 +813,6 @@ defineExpose({ loadPulse });
   font-size: 1.12rem;
   font-weight: 800;
   color: #0f172a;
-  line-height: 1.3;
 }
 
 .zone-text {
@@ -819,39 +821,41 @@ defineExpose({ loadPulse });
   font-weight: 600;
 }
 
-.card-note {
-  margin: 0;
-  color: #334155;
-  font-size: 0.92rem;
-  line-height: 1.5;
-  flex: 1;
-}
-
-.booking-chip {
-  background-color: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 0.6rem;
-  padding: 0.55rem 0.75rem;
+.timetable-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.65rem;
+  padding: 0.65rem 0.8rem;
   display: flex;
   flex-direction: column;
-  gap: 0.12rem;
-  font-size: 0.8125rem;
+  gap: 0.35rem;
 }
 
-.booking-chip strong {
+.timetable-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.timetable-row span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.timetable-row strong {
+  font-size: 0.84rem;
   color: #0f172a;
 }
 
-.booking-chip span {
-  color: #92400e;
-}
-
-.card-photo {
-  width: 100%;
-  max-height: 175px;
-  object-fit: cover;
-  border-radius: 0.6rem;
-  border: 1px solid #e2e8f0;
+.card-note {
+  margin: 0;
+  color: #334155;
+  font-size: 0.91rem;
+  line-height: 1.5;
+  flex: 1;
 }
 
 .whatsapp-indicator {
@@ -911,7 +915,7 @@ defineExpose({ loadPulse });
 }
 
 @media (max-width: 820px) {
-  .summary-strip {
+  .kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

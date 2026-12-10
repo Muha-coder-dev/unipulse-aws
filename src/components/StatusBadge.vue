@@ -9,13 +9,12 @@ defineProps<{
 
 const STATUS_CLASS_MAP: Record<BadgeValue, string> = {
   Available: 'badge-emerald',
-  'Free / Walk-On': 'badge-emerald',
+  Light: 'badge-emerald',
   'In Session': 'badge-slate',
-  Booked: 'badge-amber',
-  'Moderate Queue': 'badge-amber',
+  Moderate: 'badge-amber',
   'In Progress': 'badge-amber',
   'Fault Reported': 'badge-coral',
-  'Heavy Rush': 'badge-coral',
+  Heavy: 'badge-coral',
   Resolved: 'badge-resolved',
 };
 </script>
@@ -34,7 +33,7 @@ const STATUS_CLASS_MAP: Record<BadgeValue, string> = {
   gap: 0.42rem;
   padding: 0.32rem 0.72rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -42,8 +41,8 @@ const STATUS_CLASS_MAP: Record<BadgeValue, string> = {
 }
 
 .status-dot {
-  width: 0.48rem;
-  height: 0.48rem;
+  width: 0.46rem;
+  height: 0.46rem;
   border-radius: 999px;
   background-color: currentColor;
 }
@@ -67,14 +66,14 @@ const STATUS_CLASS_MAP: Record<BadgeValue, string> = {
 }
 
 .badge-slate {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  border-color: #cbd5e1;
 }
 
 .badge-resolved {
-  background-color: #f1f5f9;
-  color: #334155;
-  border-color: #cbd5e1;
+  background-color: #f8fafc;
+  color: #475569;
+  border-color: #e2e8f0;
 }
 </style>
