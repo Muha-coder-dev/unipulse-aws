@@ -165,7 +165,7 @@ async function handleSubmit(): Promise<void> {
       reportedBy: form.reportedBy.trim() || currentUser.value?.name || 'Unilorin Student',
       photoUrl: uploadedPhotoUrl.value || undefined,
       whatsappAlertEnabled: form.whatsappAlertEnabled,
-      whatsappPhone: form.whatsappAlertEnabled ? form.whatsappPhone.trim() : undefined,
+      whatsappPhone: form.whatsappPhone.trim() || undefined,
     });
 
     successFault.value = created;
@@ -371,7 +371,7 @@ async function handleSubmit(): Promise<void> {
 .field-group label {
   font-size: 0.875rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #e2e8f0;
 }
 
 .category-pills {
@@ -381,37 +381,37 @@ async function handleSubmit(): Promise<void> {
 }
 
 .category-pill {
-  border: 1px solid #e2e8f0;
-  background-color: #f8fafc;
-  color: #334155;
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  background-color: #081c15;
+  color: #cbd5e1;
   padding: 0.48rem 0.88rem;
   border-radius: 999px;
   font-size: 0.84rem;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .category-pill:hover {
-  border-color: #94a3b8;
-  color: #0f172a;
+  border-color: #34d399;
+  color: #6ee7b7;
 }
 
 .category-pill.selected {
-  background-color: #059669;
-  color: #ffffff;
-  border-color: #059669;
+  background-color: #10b981;
+  color: #05110c;
+  border-color: #34d399;
+  font-weight: 700;
 }
 
 .file-input {
   padding: 0.48rem;
-  background-color: #f8fafc;
 }
 
 .upload-note {
   font-size: 0.78rem;
-  color: #059669;
+  color: #34d399;
   font-weight: 600;
 }
 
@@ -421,8 +421,8 @@ async function handleSubmit(): Promise<void> {
   gap: 1rem;
   padding: 0.75rem;
   border-radius: 0.65rem;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.22);
 }
 
 .preview-img {
@@ -430,12 +430,12 @@ async function handleSubmit(): Promise<void> {
   height: 76px;
   object-fit: cover;
   border-radius: 0.5rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(52, 211, 153, 0.2);
 }
 
 .whatsapp-box {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.18);
   border-radius: 0.75rem;
   padding: 1rem;
   display: flex;
@@ -453,7 +453,7 @@ async function handleSubmit(): Promise<void> {
 .toggle-checkbox {
   width: 1.15rem;
   height: 1.15rem;
-  accent-color: #059669;
+  accent-color: #10b981;
   margin-top: 0.15rem;
 }
 
@@ -465,12 +465,12 @@ async function handleSubmit(): Promise<void> {
 
 .toggle-row strong {
   font-size: 0.92rem;
-  color: #0f172a;
+  color: #f8fafc;
 }
 
 .toggle-row small {
   font-size: 0.82rem;
-  color: #475569;
+  color: #94a3b8;
 }
 
 .whatsapp-phone-field {
@@ -482,7 +482,7 @@ async function handleSubmit(): Promise<void> {
 .whatsapp-phone-field label {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #e2e8f0;
 }
 
 .alert {
@@ -493,15 +493,15 @@ async function handleSubmit(): Promise<void> {
 }
 
 .alert-error {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background-color: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.35);
 }
 
 .alert-success {
-  background-color: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.35);
 }
 
 .form-actions {

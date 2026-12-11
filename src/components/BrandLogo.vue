@@ -3,36 +3,25 @@ import { ref } from 'vue';
 
 withDefaults(
   defineProps<{
-    theme?: 'light' | 'dark';
     compact?: boolean;
   }>(),
   {
-    theme: 'light',
     compact: false,
   },
 );
 
-const imageSrc = ref('/ABG/unipulse-logo.png');
-const showSvgFallback = ref(false);
-
-function handleLogoError(): void {
-  if (imageSrc.value === '/ABG/unipulse-logo.png') {
-    imageSrc.value = '/ABG/unipulse-logo.jpeg';
-    return;
-  }
-  showSvgFallback.value = true;
-}
+const imageFailed = ref(false);
 </script>
 
 <template>
-  <span class="brand-logo" :class="[`theme-${theme}`, { 'is-compact': compact }]">
-    <span class="logo-frame">
+  <span class="brand-logo" :class="{ 'is-compact': compact }">
+    <span class="logo-square">
       <img
-        v-if="!showSvgFallback"
-        :src="imageSrc"
-        alt="UniPulse Unilorin logo"
+        v-if="!imageFailed"
+        src="/ABG/unipulse-u-logo.jpeg"
+        alt="UniPulse U logo"
         class="logo-img"
-        @error="handleLogoError"
+        @error="imageFailed = true"
       />
       <svg
         v-else
@@ -42,13 +31,12 @@ function handleLogoError(): void {
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <rect width="36" height="36" rx="9" fill="#059669" />
+        <rect width="36" height="36" rx="8" fill="#06140F" />
         <path
-          d="M7 19H12.2L15.4 10.5L20.3 25.5L23.8 15.5L26 19H29"
-          stroke="#FFFFFF"
-          stroke-width="2.6"
+          d="M10 10V20C10 24.4183 13.5817 28 18 28C22.4183 28 26 24.4183 26 20V10"
+          stroke="#34D399"
+          stroke-width="3.2"
           stroke-linecap="round"
-          stroke-linejoin="round"
         />
       </svg>
     </span>
@@ -67,29 +55,31 @@ function handleLogoError(): void {
   gap: 0.72rem;
 }
 
-.logo-frame {
-  width: 2.4rem;
-  height: 2.4rem;
+.logo-square {
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 0.65rem;
-  overflow: hidden;
+  background-color: #06140f;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  padding: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: #059669;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  overflow: hidden;
   flex-shrink: 0;
 }
 
-.is-compact .logo-frame {
-  width: 2.1rem;
-  height: 2.1rem;
+.is-compact .logo-square {
+  width: 2.15rem;
+  height: 2.15rem;
 }
 
 .logo-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
+  border-radius: 0.45rem;
 }
 
 .logo-svg {
@@ -105,33 +95,16 @@ function handleLogoError(): void {
 }
 
 .logo-text strong {
-  font-size: 1.08rem;
-  font-weight: 800;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.14rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
+  color: #f8fafc;
 }
 
 .logo-text small {
   font-size: 0.72rem;
   font-weight: 600;
-}
-
-.theme-light .logo-text strong {
-  color: #0f172a;
-}
-
-.theme-light .logo-text small {
-  color: #64748b;
-}
-
-.theme-dark .logo-text strong {
-  color: #ffffff;
-}
-
-.theme-dark .logo-text small {
   color: #94a3b8;
-}
-
-.theme-dark .logo-frame {
-  border-color: rgba(255, 255, 255, 0.16);
 }
 </style>

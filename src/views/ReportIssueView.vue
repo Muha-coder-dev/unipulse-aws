@@ -15,7 +15,7 @@ function handleSubmitted(): void {
   <section class="report-page">
     <div class="page-header">
       <div>
-        <h1>Report Facility Fault to Works Dept</h1>
+        <h1>Report Facility Fault to <span class="accent">Works Dept</span></h1>
         <p class="page-subtitle">
           Flag dead bulbs at night, broken fans, faulty sockets, projector/PA issues, or hostel plumbing directly to Works Admins.
         </p>
@@ -48,7 +48,7 @@ function handleSubmitted(): void {
 .report-page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.35rem;
 }
 
 .page-header {
@@ -61,14 +61,18 @@ function handleSubmitted(): void {
 
 .page-header h1 {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 1.95rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.accent {
+  color: #34d399;
 }
 
 .page-subtitle {
   margin: 0.25rem 0 0;
-  color: #475569;
+  color: #94a3b8;
 }
 
 .report-layout {
@@ -79,14 +83,14 @@ function handleSubmitted(): void {
 }
 
 .tips-card {
-  padding: 1.35rem;
+  padding: 1.45rem;
 }
 
 .tips-card h2 {
   margin: 0 0 0.85rem;
-  font-size: 1.08rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #6ee7b7;
 }
 
 .tips-card ul {
@@ -94,14 +98,14 @@ function handleSubmitted(): void {
   padding-left: 1.15rem;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  color: #475569;
+  gap: 0.9rem;
+  color: #cbd5e1;
   line-height: 1.55;
   font-size: 0.92rem;
 }
 
 .tips-card strong {
-  color: #0f172a;
+  color: #f8fafc;
 }
 
 @media (max-width: 860px) {

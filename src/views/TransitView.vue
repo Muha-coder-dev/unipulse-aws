@@ -125,7 +125,7 @@ function formatUpdatedAt(isoString: string): string {
           <span class="pulse-dot" aria-hidden="true"></span>
           School Park &amp; PS Corridor
         </div>
-        <h1>Park &amp; Campus Transit</h1>
+        <h1>Park &amp; <span class="accent">Campus Transit</span></h1>
         <p class="page-subtitle">
           Live queue status, 30-minute Unilorin rush guidance, and one-tap mobile crowd check-ins.
         </p>
@@ -241,7 +241,7 @@ function formatUpdatedAt(isoString: string): string {
 .transit-page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.35rem;
 }
 
 .page-header {
@@ -258,7 +258,7 @@ function formatUpdatedAt(isoString: string): string {
   gap: 0.45rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #059669;
+  color: #34d399;
   margin-bottom: 0.25rem;
 }
 
@@ -266,32 +266,36 @@ function formatUpdatedAt(isoString: string): string {
   width: 0.48rem;
   height: 0.48rem;
   border-radius: 999px;
-  background-color: #059669;
+  background-color: #34d399;
   animation: pulseRing 2s infinite;
 }
 
 @keyframes pulseRing {
   0% {
-    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55);
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
   }
   70% {
-    box-shadow: 0 0 0 7px rgba(5, 150, 105, 0);
+    box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
   }
 }
 
 .page-header h1 {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 1.95rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.accent {
+  color: #34d399;
 }
 
 .page-subtitle {
   margin: 0.25rem 0 0;
-  color: #475569;
+  color: #94a3b8;
 }
 
 .alert-toggle-btn {
@@ -300,9 +304,9 @@ function formatUpdatedAt(isoString: string): string {
   gap: 0.5rem;
   padding: 0.62rem 1.05rem;
   border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background-color: #ffffff;
-  color: #0f172a;
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  background-color: #06140f;
+  color: #e2e8f0;
   font-size: 0.875rem;
   font-weight: 700;
   font-family: inherit;
@@ -310,9 +314,9 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .alert-toggle-btn.active {
-  background-color: #ecfdf5;
-  color: #059669;
-  border-color: #059669;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: #34d399;
 }
 
 .toggle-dot {
@@ -329,22 +333,19 @@ function formatUpdatedAt(isoString: string): string {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-left: 5px solid #059669;
+  border-left: 5px solid #10b981;
 }
 
 .forecast-banner.tone-emerald {
-  border-left-color: #059669;
-  background-color: #f0fdf4;
+  border-left-color: #34d399;
 }
 
 .forecast-banner.tone-amber {
-  border-left-color: #d97706;
-  background-color: #fffbeb;
+  border-left-color: #fbbf24;
 }
 
 .forecast-banner.tone-coral {
-  border-left-color: #dc2626;
-  background-color: #fef2f2;
+  border-left-color: #f87171;
 }
 
 .forecast-main {
@@ -358,27 +359,27 @@ function formatUpdatedAt(isoString: string): string {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #475569;
+  color: #34d399;
   margin-bottom: 0.25rem;
 }
 
 .forecast-main h2 {
   margin: 0;
-  font-size: 1.22rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #f8fafc;
 }
 
 .forecast-main p {
   margin: 0.35rem 0 0;
-  color: #334155;
+  color: #cbd5e1;
   font-size: 0.94rem;
   line-height: 1.5;
 }
 
 .forecast-window {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.22);
   border-radius: 0.7rem;
   padding: 0.75rem 1rem;
   display: flex;
@@ -388,15 +389,15 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .forecast-window strong {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .forecast-window span {
   font-size: 0.88rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #6ee7b7;
 }
 
 .feedback-toast {
@@ -405,9 +406,9 @@ function formatUpdatedAt(isoString: string): string {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.8rem 1rem;
-  background-color: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #059669;
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: #34d399;
+  color: #6ee7b7;
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -415,7 +416,7 @@ function formatUpdatedAt(isoString: string): string {
 .toast-close {
   background: transparent;
   border: none;
-  color: #475569;
+  color: #cbd5e1;
   cursor: pointer;
   font-weight: 700;
 }
@@ -423,27 +424,27 @@ function formatUpdatedAt(isoString: string): string {
 .stops-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
-  gap: 1.1rem;
+  gap: 1.15rem;
 }
 
 .stop-card {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease;
 }
 
 .stop-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+  transform: translateY(-3px);
+  border-color: #34d399;
 }
 
 .media-box {
   position: relative;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  background-color: #0f172a;
+  background-color: #081c15;
 }
 
 .media-img {
@@ -461,7 +462,7 @@ function formatUpdatedAt(isoString: string): string {
 .media-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.15) 60%);
+  background: linear-gradient(to top, rgba(5, 17, 12, 0.92) 0%, rgba(5, 17, 12, 0.16) 62%);
   padding: 0.9rem 1.05rem;
   display: flex;
   flex-direction: column;
@@ -470,14 +471,15 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .scrim-corridor {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  color: #cbd5e1;
+  color: #34d399;
 }
 
 .scrim-title {
-  font-size: 1.1rem;
-  font-weight: 800;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 700;
 }
 
 .stop-body {
@@ -503,22 +505,23 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .badge-admin {
-  background-color: #0f172a;
-  color: #ffffff;
+  background-color: rgba(110, 231, 183, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.32);
 }
 
 .badge-student {
-  background-color: #f1f5f9;
-  color: #334155;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  color: #cbd5e1;
+  border: 1px solid rgba(52, 211, 153, 0.18);
 }
 
 .metrics-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.55rem;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.16);
   border-radius: 0.65rem;
   padding: 0.65rem;
 }
@@ -533,24 +536,24 @@ function formatUpdatedAt(isoString: string): string {
   font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .metric-cell strong {
   font-size: 0.95rem;
-  color: #0f172a;
+  color: #f8fafc;
 }
 
 .stop-note {
   margin: 0;
   font-size: 0.9rem;
-  color: #475569;
+  color: #cbd5e1;
   line-height: 1.5;
   flex: 1;
 }
 
 .checkin-section {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid rgba(52, 211, 153, 0.14);
   padding-top: 0.85rem;
   display: flex;
   flex-direction: column;
@@ -564,11 +567,11 @@ function formatUpdatedAt(isoString: string): string {
   gap: 0.5rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #e2e8f0;
 }
 
 .checkin-header small {
-  color: #64748b;
+  color: #94a3b8;
   font-weight: 600;
 }
 
@@ -579,10 +582,10 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .checkin-pill {
-  border: 1px solid #e2e8f0;
-  background-color: #f8fafc;
-  color: #0f172a;
-  padding: 0.54rem 0.5rem;
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  background-color: #081c15;
+  color: #cbd5e1;
+  padding: 0.56rem 0.5rem;
   border-radius: 0.6rem;
   font-size: 0.82rem;
   font-weight: 700;
@@ -592,31 +595,32 @@ function formatUpdatedAt(isoString: string): string {
 }
 
 .checkin-pill:hover:not(:disabled) {
-  border-color: #94a3b8;
+  border-color: #34d399;
+  color: #ffffff;
 }
 
 .checkin-pill.selected.pill-emerald {
-  background-color: #059669;
-  color: #ffffff;
-  border-color: #059669;
+  background-color: #10b981;
+  color: #05110c;
+  border-color: #34d399;
 }
 
 .checkin-pill.selected.pill-amber {
-  background-color: #d97706;
-  color: #ffffff;
-  border-color: #d97706;
+  background-color: #fbbf24;
+  color: #05110c;
+  border-color: #fbbf24;
 }
 
 .checkin-pill.selected.pill-coral {
-  background-color: #dc2626;
-  color: #ffffff;
-  border-color: #dc2626;
+  background-color: #f87171;
+  color: #05110c;
+  border-color: #f87171;
 }
 
 .error-banner {
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #dc2626;
+  background-color: rgba(248, 113, 113, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #f87171;
   border-radius: 0.75rem;
   padding: 0.85rem 1rem;
 }
@@ -624,6 +628,6 @@ function formatUpdatedAt(isoString: string): string {
 .empty-state {
   padding: 2rem;
   text-align: center;
-  color: #475569;
+  color: #94a3b8;
 }
 </style>

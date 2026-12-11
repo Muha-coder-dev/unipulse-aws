@@ -83,7 +83,7 @@ async function handleSubmit(): Promise<void> {
       <div class="modal-header">
         <div>
           <span class="eyebrow">Direct Campus Desk · admin@unipulse.unilorin.edu.ng</span>
-          <h2 id="connect-admin-title">Connect with UniPulse Admin</h2>
+          <h2 id="connect-admin-title">Connect with <span class="accent">UniPulse Admin</span></h2>
         </div>
         <button type="button" class="close-btn" aria-label="Close modal" @click="emit('close')">
           ✕
@@ -168,7 +168,8 @@ async function handleSubmit(): Promise<void> {
   position: fixed;
   inset: 0;
   z-index: 65;
-  background-color: rgba(15, 23, 42, 0.62);
+  background-color: rgba(5, 17, 12, 0.78);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -178,7 +179,7 @@ async function handleSubmit(): Promise<void> {
 .modal-card {
   width: 100%;
   max-width: 560px;
-  padding: 1.5rem;
+  padding: 1.65rem;
 }
 
 .modal-header {
@@ -193,25 +194,30 @@ async function handleSubmit(): Promise<void> {
   display: block;
   font-size: 0.74rem;
   font-weight: 700;
-  color: #059669;
+  color: #34d399;
   margin-bottom: 0.2rem;
 }
 
 .modal-header h2 {
   margin: 0;
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.accent {
+  color: #34d399;
 }
 
 .close-btn {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(52, 211, 153, 0.22);
   border-radius: 0.5rem;
   width: 2rem;
   height: 2rem;
   cursor: pointer;
-  color: #475569;
+  color: #cbd5e1;
   font-weight: 700;
 }
 
@@ -236,22 +242,22 @@ async function handleSubmit(): Promise<void> {
 .field-group label {
   font-size: 0.84rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #e2e8f0;
 }
 
 .alert-error {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background-color: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.35);
   border-radius: 0.6rem;
   padding: 0.75rem 0.9rem;
   font-size: 0.875rem;
 }
 
 .alert-success {
-  background-color: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.35);
   border-radius: 0.6rem;
   padding: 0.75rem 0.9rem;
   font-size: 0.875rem;

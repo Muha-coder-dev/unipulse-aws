@@ -25,7 +25,7 @@ function handleCycleRole(): void {
   <header class="navbar-shell">
     <div class="navbar-inner container">
       <RouterLink to="/" class="brand-link">
-        <BrandLogo theme="light" />
+        <BrandLogo />
       </RouterLink>
 
       <nav class="nav-links" aria-label="Primary campus navigation">
@@ -73,10 +73,10 @@ function handleCycleRole(): void {
   position: sticky;
   top: 0;
   z-index: 30;
-  background-color: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-  color: #0f172a;
-  border-bottom: 1px solid #e2e8f0;
+  background-color: rgba(6, 20, 15, 0.92);
+  backdrop-filter: blur(12px);
+  color: #f8fafc;
+  border-bottom: 1px solid rgba(52, 211, 153, 0.14);
 }
 
 .navbar-inner {
@@ -102,24 +102,25 @@ function handleCycleRole(): void {
 
 .nav-link {
   text-decoration: none;
-  color: #475569;
+  color: #cbd5e1;
   font-weight: 600;
   font-size: 0.92rem;
   padding: 0.48rem 0.92rem;
   border-radius: 0.55rem;
-  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nav-link:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #ffffff;
 }
 
 .nav-link.is-active {
-  background-color: #ecfdf5;
-  color: #059669;
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #34d399;
   font-weight: 700;
+  border: 1px solid rgba(52, 211, 153, 0.28);
 }
 
 .nav-account {
@@ -133,14 +134,14 @@ function handleCycleRole(): void {
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  padding: 0.38rem 0.82rem;
+  padding: 0.38rem 0.85rem;
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
-  border: 1px solid #e2e8f0;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+  border: 1px solid transparent;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
 }
 
 .role-pill:hover {
@@ -155,29 +156,29 @@ function handleCycleRole(): void {
 }
 
 .role-student {
-  background-color: #ecfdf5;
-  color: #059669;
-  border-color: #a7f3d0;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
 }
 
 .role-admin {
-  background-color: #0f172a;
-  color: #ffffff;
-  border-color: #0f172a;
+  background-color: rgba(110, 231, 183, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.42);
 }
 
 .role-park_admin {
-  background-color: #fffbeb;
-  color: #d97706;
-  border-color: #fde68a;
+  background-color: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
 }
 
 .btn-auth-secondary {
-  background-color: #ffffff;
-  color: #475569;
-  border: 1px solid #e2e8f0;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 0.55rem;
-  padding: 0.4rem 0.8rem;
+  padding: 0.4rem 0.82rem;
   font-size: 0.8125rem;
   font-weight: 600;
   font-family: inherit;
@@ -186,8 +187,7 @@ function handleCycleRole(): void {
 }
 
 .btn-auth-secondary:hover {
-  background-color: #f8fafc;
-  color: #0f172a;
-  border-color: #cbd5e1;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 </style>

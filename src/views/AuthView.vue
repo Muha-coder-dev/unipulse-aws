@@ -86,12 +86,15 @@ function handleInstantRole(role: UserRole): void {
         />
         <div class="auth-banner-overlay">
           <div class="banner-top">
-            <BrandLogo theme="dark" compact />
+            <BrandLogo compact />
             <span class="auth-eyebrow">
               {{ isCognitoConfigured ? 'Amazon Cognito JWT' : 'Unilorin Campus Access' }}
             </span>
           </div>
-          <h1>{{ mode === 'signin' ? 'Sign In to UniPulse' : 'Create Your UniPulse Account' }}</h1>
+          <h1>
+            {{ mode === 'signin' ? 'Sign In to' : 'Join' }}
+            <span class="accent">UniPulse</span>
+          </h1>
           <p>
             Access live lecture hall TDB windows, School Park transit updates, and Works Dept fault tracking.
           </p>
@@ -246,7 +249,8 @@ function handleInstantRole(role: UserRole): void {
   position: relative;
   border-radius: 0.75rem;
   overflow: hidden;
-  background-color: #0f172a;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.2);
 }
 
 .banner-bg {
@@ -261,7 +265,7 @@ function handleInstantRole(role: UserRole): void {
 .auth-banner-overlay {
   position: relative;
   z-index: 1;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.7));
+  background: linear-gradient(135deg, rgba(6, 20, 15, 0.92), rgba(8, 28, 21, 0.76));
   padding: 1.25rem;
   color: #ffffff;
 }
@@ -280,27 +284,31 @@ function handleInstantRole(role: UserRole): void {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #a7f3d0;
+  color: #34d399;
 }
 
 .auth-banner-overlay h1 {
   margin: 0;
-  font-size: 1.4rem;
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 700;
   color: #ffffff;
+}
+
+.accent {
+  color: #34d399;
 }
 
 .auth-banner-overlay p {
   margin: 0.35rem 0 0;
-  color: #e2e8f0;
+  color: #cbd5e1;
   font-size: 0.9rem;
 }
 
 .tab-switch {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.18);
   border-radius: 0.65rem;
   padding: 0.25rem;
   gap: 0.25rem;
@@ -313,14 +321,13 @@ function handleInstantRole(role: UserRole): void {
   border-radius: 0.45rem;
   font-weight: 700;
   font-family: inherit;
-  color: #475569;
+  color: #94a3b8;
   cursor: pointer;
 }
 
 .tab-btn.active {
-  background-color: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  background-color: #10b981;
+  color: #05110c;
 }
 
 .auth-form {
@@ -333,7 +340,7 @@ function handleInstantRole(role: UserRole): void {
   display: block;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #e2e8f0;
   margin-bottom: 0.45rem;
 }
 
@@ -345,8 +352,8 @@ function handleInstantRole(role: UserRole): void {
 
 .role-option {
   text-align: left;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.18);
   border-radius: 0.65rem;
   padding: 0.68rem 0.72rem;
   display: flex;
@@ -359,18 +366,22 @@ function handleInstantRole(role: UserRole): void {
 
 .role-option strong {
   font-size: 0.84rem;
-  color: #0f172a;
+  color: #f8fafc;
 }
 
 .role-option span {
   font-size: 0.74rem;
-  color: #64748b;
+  color: #94a3b8;
   line-height: 1.35;
 }
 
 .role-option.selected {
-  background-color: #ecfdf5;
-  border-color: #059669;
+  background-color: rgba(16, 185, 129, 0.16);
+  border-color: #34d399;
+}
+
+.role-option.selected strong {
+  color: #6ee7b7;
 }
 
 .field-group {
@@ -382,13 +393,13 @@ function handleInstantRole(role: UserRole): void {
 .field-group label {
   font-size: 0.85rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #e2e8f0;
 }
 
 .alert-error {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background-color: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.35);
   border-radius: 0.6rem;
   padding: 0.75rem 0.9rem;
   font-size: 0.88rem;
@@ -400,7 +411,7 @@ function handleInstantRole(role: UserRole): void {
 }
 
 .quick-access {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid rgba(52, 211, 153, 0.14);
   padding-top: 1rem;
   display: flex;
   flex-wrap: wrap;
@@ -408,7 +419,7 @@ function handleInstantRole(role: UserRole): void {
   justify-content: space-between;
   gap: 0.65rem;
   font-size: 0.82rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .quick-btns {

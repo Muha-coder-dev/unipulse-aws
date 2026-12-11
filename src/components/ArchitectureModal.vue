@@ -28,8 +28,8 @@ function handleReset(): void {
     <div class="modal-card card">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">AWS Pitch-A-Thon Cloud Blueprint</span>
-          <h2 id="arch-title">Najib's Serverless AWS Pipeline for UniPulse</h2>
+          <span class="eyebrow">AWS Serverless Cloud Blueprint</span>
+          <h2 id="arch-title">UniPulse <span class="accent">AWS Architecture</span></h2>
         </div>
         <button type="button" class="close-btn" aria-label="Close modal" @click="emit('close')">
           ✕
@@ -78,7 +78,7 @@ function handleReset(): void {
         <div class="stack-item">
           <h3>API Gateway + Lambda + DynamoDB</h3>
           <p>
-            Low-latency serverless handlers power <code>/venues</code>, <code>/faults</code>, <code>/transit</code>, and <code>/uploads/presign</code> backed by single-digit millisecond DynamoDB reads.
+            Serverless endpoints handle <code>/venues</code>, <code>/faults</code>, <code>/transit</code>, and <code>/uploads/presign</code> backed by single-digit millisecond DynamoDB reads.
           </p>
         </div>
         <div class="stack-item">
@@ -90,7 +90,7 @@ function handleReset(): void {
         <div class="stack-item">
           <h3>SNS Works Escalation &amp; Receipts</h3>
           <p>
-            New urgent faults trigger Amazon SNS notifications to Works Dept admins; resolving a fault closes the SNS alert and sends optional WhatsApp confirmation.
+            Urgent campus faults trigger Amazon SNS notifications to Works Dept admins; resolving a fault closes the SNS alert and sends optional WhatsApp confirmation.
           </p>
         </div>
       </div>
@@ -98,7 +98,7 @@ function handleReset(): void {
       <div class="modal-footer">
         <div class="runtime-meta">
           <span>Region: <code>{{ apiConfig.awsRegion }}</code></span>
-          <span>Backend: <code>{{ apiConfig.isLiveBackendConfigured ? 'AWS HTTP API' : 'Local Edge Cache' }}</code></span>
+          <span>Backend: <code>{{ apiConfig.isLiveBackendConfigured ? 'AWS HTTP API' : 'Local Edge Sync' }}</code></span>
         </div>
         <div class="footer-btns">
           <button type="button" class="btn btn-secondary btn-sm" @click="handleReset">
@@ -118,7 +118,8 @@ function handleReset(): void {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background-color: rgba(15, 23, 42, 0.62);
+  background-color: rgba(5, 17, 12, 0.78);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -130,7 +131,7 @@ function handleReset(): void {
   max-width: 820px;
   max-height: 90vh;
   overflow-y: auto;
-  padding: 1.5rem;
+  padding: 1.65rem;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -149,26 +150,36 @@ function handleReset(): void {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #059669;
-  margin-bottom: 0.2rem;
+  color: #34d399;
+  margin-bottom: 0.25rem;
 }
 
 .modal-header h2 {
   margin: 0;
-  font-size: 1.32rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.accent {
+  color: #34d399;
 }
 
 .close-btn {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(52, 211, 153, 0.22);
   border-radius: 0.5rem;
   width: 2rem;
   height: 2rem;
   cursor: pointer;
-  color: #475569;
+  color: #cbd5e1;
   font-weight: 700;
+}
+
+.close-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .flow-strip {
@@ -176,33 +187,33 @@ function handleReset(): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.9rem;
+  padding: 0.95rem;
   border-radius: 0.75rem;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.16);
 }
 
 .flow-node {
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: #06140f;
+  border: 1px solid rgba(52, 211, 153, 0.2);
   border-radius: 0.55rem;
-  padding: 0.45rem 0.7rem;
+  padding: 0.45rem 0.75rem;
   font-size: 0.8rem;
 }
 
 .flow-node strong {
-  color: #0f172a;
+  color: #f8fafc;
 }
 
 .flow-node span {
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.72rem;
 }
 
 .flow-arrow {
-  color: #059669;
+  color: #34d399;
   font-weight: 800;
 }
 
@@ -213,23 +224,23 @@ function handleReset(): void {
 }
 
 .stack-item {
-  padding: 0.95rem;
-  border-radius: 0.7rem;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.16);
 }
 
 .stack-item h3 {
   margin: 0 0 0.35rem;
   font-size: 0.95rem;
-  color: #0f172a;
+  color: #6ee7b7;
 }
 
 .stack-item p {
   margin: 0;
   font-size: 0.875rem;
-  color: #475569;
-  line-height: 1.5;
+  color: #cbd5e1;
+  line-height: 1.55;
 }
 
 .modal-footer {
@@ -238,7 +249,7 @@ function handleReset(): void {
   align-items: center;
   justify-content: space-between;
   gap: 0.85rem;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid rgba(52, 211, 153, 0.14);
   padding-top: 1rem;
 }
 
@@ -247,7 +258,7 @@ function handleReset(): void {
   flex-wrap: wrap;
   gap: 0.9rem;
   font-size: 0.8125rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .footer-btns {

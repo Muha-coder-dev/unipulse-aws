@@ -132,7 +132,8 @@ async function handleSubmit(): Promise<void> {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background-color: rgba(15, 23, 42, 0.58);
+  background-color: rgba(5, 17, 12, 0.78);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -142,7 +143,7 @@ async function handleSubmit(): Promise<void> {
 .modal-card {
   width: 100%;
   max-width: 520px;
-  padding: 1.5rem;
+  padding: 1.65rem;
 }
 
 .modal-header {
@@ -159,31 +160,32 @@ async function handleSubmit(): Promise<void> {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #059669;
+  color: #34d399;
   margin-bottom: 0.2rem;
 }
 
 .modal-header h2 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #f8fafc;
 }
 
 .modal-sub {
-  margin: 0.2rem 0 0;
+  margin: 0.25rem 0 0;
   font-size: 0.85rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .close-btn {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(52, 211, 153, 0.22);
   border-radius: 0.5rem;
   width: 2rem;
   height: 2rem;
   cursor: pointer;
-  color: #475569;
+  color: #cbd5e1;
   font-weight: 700;
 }
 
@@ -202,13 +204,13 @@ async function handleSubmit(): Promise<void> {
 .field-group label {
   font-size: 0.85rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #e2e8f0;
 }
 
 .alert-error {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background-color: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.35);
   border-radius: 0.6rem;
   padding: 0.75rem 0.9rem;
   font-size: 0.875rem;

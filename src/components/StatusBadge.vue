@@ -31,9 +31,9 @@ const STATUS_CLASS_MAP: Record<BadgeValue, string> = {
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  padding: 0.32rem 0.72rem;
+  padding: 0.32rem 0.75rem;
   border-radius: 999px;
-  font-size: 0.79rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -48,32 +48,32 @@ const STATUS_CLASS_MAP: Record<BadgeValue, string> = {
 }
 
 .badge-emerald {
-  background-color: #ecfdf5;
-  color: #059669;
-  border-color: #a7f3d0;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
 }
 
 .badge-amber {
-  background-color: #fffbeb;
-  color: #d97706;
-  border-color: #fde68a;
+  background-color: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
 }
 
 .badge-coral {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border-color: #fecaca;
+  background-color: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
 }
 
 .badge-slate {
-  background-color: #f1f5f9;
-  color: #0f172a;
-  border-color: #cbd5e1;
+  background-color: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
 }
 
 .badge-resolved {
-  background-color: #f8fafc;
-  color: #475569;
-  border-color: #e2e8f0;
+  background-color: rgba(52, 211, 153, 0.08);
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.2);
 }
 </style>

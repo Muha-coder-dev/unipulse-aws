@@ -32,6 +32,7 @@ const toastReceipt = ref<{ title: string; detail: string } | null>(null);
 const searchQuery = ref('');
 const selectedScope = ref<'All' | 'Venues' | 'Faults'>('All');
 const selectedStatus = ref<'All' | CampusStatus>('All');
+const selectedHub = ref<string>('All Hubs');
 
 const allStatusOptions: CampusStatus[] = [...VENUE_STATUSES, ...FAULT_STATUSES];
 
@@ -67,6 +68,11 @@ const kpis = computed(() => {
 
 const combinedItems = computed<PulseItem[]>(() => [...venues.value, ...faults.value]);
 
+const hubOptions = computed<string[]>(() => {
+  const zones = Array.from(new Set(combinedItems.value.map((item) => item.zone).filter(Boolean)));
+  return ['All Hubs', ...zones];
+});
+
 const filteredItems = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
 
@@ -75,6 +81,9 @@ const filteredItems = computed(() => {
       return false;
     }
     if (selectedScope.value === 'Faults' && item.kind !== 'fault') {
+      return false;
+    }
+    if (selectedHub.value !== 'All Hubs' && item.zone !== selectedHub.value) {
       return false;
     }
     if (selectedStatus.value !== 'All' && item.status !== selectedStatus.value) {
@@ -200,6 +209,7 @@ function resetFilters(): void {
   searchQuery.value = '';
   selectedScope.value = 'All';
   selectedStatus.value = 'All';
+  selectedHub.value = 'All Hubs';
 }
 
 defineExpose({ loadPulse });
@@ -213,7 +223,7 @@ defineExpose({ loadPulse });
           <span class="pulse-dot" aria-hidden="true"></span>
           Live Timetable &amp; Works Sync
         </div>
-        <h1>Live Campus Pulse</h1>
+        <h1>Live Campus <span class="accent">Pulse</span></h1>
         <p class="page-subtitle">
           Timetable-backed Unilorin lecture halls, TDB reading windows, and Works Department fault resolution.
         </p>
@@ -245,7 +255,7 @@ defineExpose({ loadPulse });
       </div>
       <div class="kpi-card card">
         <span class="kpi-label">Classes in Session</span>
-        <strong class="kpi-value text-navy">{{ kpis.classesInSession }}</strong>
+        <strong class="kpi-value text-slate">{{ kpis.classesInSession }}</strong>
       </div>
       <div class="kpi-card card">
         <span class="kpi-label">Open Works Faults</span>
@@ -266,6 +276,9 @@ defineExpose({ loadPulse });
           placeholder="Search LT 1, NLH, ETF Hall, CIS Lab 2, Rubiks Hostel, dead bulbs..."
           aria-label="Search halls and Works faults"
         />
+        <select v-model="selectedHub" class="input-control hub-select" aria-label="Filter by campus hub">
+          <option v-for="hub in hubOptions" :key="hub" :value="hub">{{ hub }}</option>
+        </select>
         <div class="scope-tabs">
           <button
             type="button"
@@ -465,7 +478,7 @@ defineExpose({ loadPulse });
 .pulse-page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.35rem;
 }
 
 .page-header {
@@ -482,7 +495,7 @@ defineExpose({ loadPulse });
   gap: 0.45rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #059669;
+  color: #34d399;
   margin-bottom: 0.25rem;
 }
 
@@ -490,32 +503,36 @@ defineExpose({ loadPulse });
   width: 0.48rem;
   height: 0.48rem;
   border-radius: 999px;
-  background-color: #059669;
+  background-color: #34d399;
   animation: pulseRing 2s infinite;
 }
 
 @keyframes pulseRing {
   0% {
-    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55);
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
   }
   70% {
-    box-shadow: 0 0 0 7px rgba(5, 150, 105, 0);
+    box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
   }
 }
 
 .page-header h1 {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 1.95rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.accent {
+  color: #34d399;
 }
 
 .page-subtitle {
   margin: 0.25rem 0 0;
-  color: #475569;
+  color: #94a3b8;
   font-size: 0.96rem;
 }
 
@@ -531,9 +548,9 @@ defineExpose({ loadPulse });
   justify-content: space-between;
   gap: 1rem;
   padding: 0.95rem 1.15rem;
-  background-color: #ecfdf5;
-  border-color: #059669;
-  color: #0f172a;
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: #34d399;
+  color: #f8fafc;
 }
 
 .receipt-content {
@@ -546,7 +563,7 @@ defineExpose({ loadPulse });
   width: 0.65rem;
   height: 0.65rem;
   border-radius: 999px;
-  background-color: #059669;
+  background-color: #34d399;
   margin-top: 0.35rem;
   flex-shrink: 0;
 }
@@ -554,19 +571,19 @@ defineExpose({ loadPulse });
 .receipt-content strong {
   display: block;
   font-size: 0.95rem;
-  color: #059669;
+  color: #6ee7b7;
 }
 
 .receipt-content p {
   margin: 0.15rem 0 0;
   font-size: 0.88rem;
-  color: #0f172a;
+  color: #e2e8f0;
 }
 
 .toast-close {
   background: transparent;
   border: none;
-  color: #475569;
+  color: #94a3b8;
   cursor: pointer;
   font-weight: 700;
 }
@@ -578,45 +595,46 @@ defineExpose({ loadPulse });
 }
 
 .kpi-card {
-  padding: 1.05rem 1.2rem;
+  padding: 1.1rem 1.2rem;
   display: flex;
   flex-direction: column;
-  gap: 0.28rem;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  gap: 0.3rem;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
 }
 
 .kpi-card:hover {
   transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.36);
 }
 
 .kpi-label {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #64748b;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
 }
 
 .kpi-value {
-  font-size: 1.85rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 2rem;
+  font-weight: 700;
 }
 
 .text-emerald {
-  color: #059669;
+  color: #34d399;
 }
 
-.text-navy {
-  color: #0f172a;
+.text-slate {
+  color: #f8fafc;
 }
 
 .text-amber {
-  color: #d97706;
+  color: #fbbf24;
 }
 
 .text-coral {
-  color: #dc2626;
+  color: #f87171;
 }
 
 .filters-panel {
@@ -634,14 +652,19 @@ defineExpose({ loadPulse });
 }
 
 .search-input {
-  flex: 1;
-  min-width: 240px;
+  flex: 1.4;
+  min-width: 220px;
+}
+
+.hub-select {
+  flex: 0.7;
+  min-width: 170px;
 }
 
 .scope-tabs {
   display: inline-flex;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.2);
   border-radius: 0.6rem;
   padding: 0.22rem;
   gap: 0.22rem;
@@ -652,16 +675,16 @@ defineExpose({ loadPulse });
   background: transparent;
   padding: 0.42rem 0.78rem;
   border-radius: 0.45rem;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 700;
   font-family: inherit;
-  color: #475569;
+  color: #94a3b8;
   cursor: pointer;
 }
 
 .scope-btn.active {
-  background-color: #0f172a;
-  color: #ffffff;
+  background-color: #10b981;
+  color: #05110c;
 }
 
 .pill-group {
@@ -674,52 +697,53 @@ defineExpose({ loadPulse });
 .pill-label {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #64748b;
+  color: #94a3b8;
   margin-right: 0.2rem;
 }
 
 .filter-pill {
-  border: 1px solid #e2e8f0;
-  background-color: #ffffff;
-  color: #475569;
-  padding: 0.34rem 0.75rem;
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  background-color: #081c15;
+  color: #cbd5e1;
+  padding: 0.34rem 0.78rem;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
 }
 
 .filter-pill.is-selected {
-  background-color: #0f172a;
-  color: #ffffff;
-  border-color: #0f172a;
+  background-color: #10b981;
+  color: #05110c;
+  border-color: #34d399;
+  font-weight: 700;
 }
 
 .board-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 1.1rem;
+  gap: 1.15rem;
 }
 
 .pulse-card {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease;
 }
 
 .pulse-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+  transform: translateY(-3px);
+  border-color: #34d399;
 }
 
 .media-box {
   position: relative;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  background-color: #0f172a;
+  background-color: #081c15;
 }
 
 .media-img {
@@ -737,7 +761,7 @@ defineExpose({ loadPulse });
 .media-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(15, 23, 42, 0.88) 0%, rgba(15, 23, 42, 0.15) 60%);
+  background: linear-gradient(to top, rgba(5, 17, 12, 0.92) 0%, rgba(5, 17, 12, 0.16) 62%);
   padding: 0.9rem 1.05rem;
   display: flex;
   flex-direction: column;
@@ -746,16 +770,17 @@ defineExpose({ loadPulse });
 }
 
 .scrim-zone {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  color: #cbd5e1;
+  color: #34d399;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .scrim-title {
-  font-size: 1.08rem;
-  font-weight: 800;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 700;
   line-height: 1.25;
 }
 
@@ -784,46 +809,46 @@ defineExpose({ loadPulse });
 .kind-pill {
   font-size: 0.72rem;
   font-weight: 700;
-  padding: 0.22rem 0.55rem;
+  padding: 0.22rem 0.58rem;
   border-radius: 0.4rem;
 }
 
 .kind-venue {
-  background-color: #ecfdf5;
-  color: #059669;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399;
 }
 
 .kind-fault {
-  background-color: #fef2f2;
-  color: #dc2626;
+  background-color: rgba(248, 113, 113, 0.16);
+  color: #f87171;
 }
 
 .category-tag {
-  background-color: #f8fafc;
-  color: #334155;
+  background-color: #081c15;
+  color: #cbd5e1;
   font-size: 0.74rem;
   font-weight: 700;
   padding: 0.22rem 0.55rem;
   border-radius: 0.4rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(52, 211, 153, 0.2);
 }
 
 .card-title {
   margin: 0;
-  font-size: 1.12rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #f8fafc;
 }
 
 .zone-text {
   font-size: 0.8125rem;
-  color: #64748b;
+  color: #94a3b8;
   font-weight: 600;
 }
 
 .timetable-box {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #081c15;
+  border: 1px solid rgba(52, 211, 153, 0.16);
   border-radius: 0.65rem;
   padding: 0.65rem 0.8rem;
   display: flex;
@@ -838,38 +863,38 @@ defineExpose({ loadPulse });
 }
 
 .timetable-row span {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #64748b;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
 }
 
 .timetable-row strong {
   font-size: 0.84rem;
-  color: #0f172a;
+  color: #f8fafc;
 }
 
 .card-note {
   margin: 0;
-  color: #334155;
-  font-size: 0.91rem;
-  line-height: 1.5;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  line-height: 1.55;
   flex: 1;
 }
 
 .whatsapp-indicator {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #059669;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  color: #6ee7b7;
+  background-color: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.24);
   padding: 0.35rem 0.65rem;
   border-radius: 0.45rem;
 }
 
 .card-footer {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid rgba(52, 211, 153, 0.14);
   padding-top: 0.8rem;
   display: flex;
   flex-direction: column;
@@ -878,7 +903,7 @@ defineExpose({ loadPulse });
 
 .card-timestamp {
   font-size: 0.78rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .card-actions {
@@ -888,18 +913,18 @@ defineExpose({ loadPulse });
 }
 
 .btn-amber {
-  background-color: #d97706;
-  color: #ffffff;
+  background-color: #fbbf24;
+  color: #05110c;
 }
 
 .btn-amber:hover:not(:disabled) {
-  background-color: #b45309;
+  background-color: #f59e0b;
 }
 
 .error-banner {
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #dc2626;
+  background-color: rgba(248, 113, 113, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #f87171;
   border-radius: 0.75rem;
   padding: 0.85rem 1rem;
 }
@@ -907,7 +932,7 @@ defineExpose({ loadPulse });
 .empty-state {
   padding: 2.25rem 1.25rem;
   text-align: center;
-  color: #475569;
+  color: #94a3b8;
   display: flex;
   flex-direction: column;
   align-items: center;
